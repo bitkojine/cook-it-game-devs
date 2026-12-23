@@ -61,17 +61,13 @@ let audio
 sound.onclick=()=>{
  if(!audio){
   audio=new AudioContext()
-  for(const f of [49,49.8,73.4]){
-   const o=audio.createOscillator(),gain=audio.createGain()
-   o.frequency.value=f;gain.gain.value=.042;o.connect(gain).connect(audio.destination);o.start()
-  }
  }else if(audio.state==='running'){audio.suspend();sound.textContent='Audio off';return}
  audio.resume();sound.textContent='Audio on'
 }
 function tone(hz){
  if(!audio||audio.state!=='running')return
  const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
- o.type='triangle';o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(hz*.51,t+.2)
+ o.type='sine';o.frequency.value=hz
  g.gain.value=.16;g.gain.exponentialRampToValueAtTime(.001,t+.25)
  o.connect(g).connect(audio.destination);o.start();o.stop(t+.26)
 }
@@ -104,7 +100,7 @@ c.onpointerdown=e=>{
  c.setPointerCapture(e.pointerId)
  drag={...p,id:e.pointerId,from:k,head:selected,link:!!s.clean[k],work:0}
  if(!drag.link&&shape(s,k)!==selected){
-  act({op:'scrub',k,head:selected});tone(90);say('Wrong head. Four seconds gone.');drag=null
+  act({op:'scrub',k,head:selected});tone(220);say('Wrong head. Four seconds gone.');drag=null
  }
 }
 c.onpointermove=e=>{
@@ -125,7 +121,7 @@ c.onpointerup=e=>{
  const d=drag,k=d.from,to=view.pick(e.clientX,e.clientY).k
  drag=null
  if(!d.link){say('Keep rubbing back and forth over the mark.');return}
- if(!s.clean[k]){say('It grew back. Scrub again.');return}
+ if(!s.clean[k]){say('Station timed out. Scrub again.');return}
  if(!adjacent(k,to)||to!==4&&s.links[to]==null){say('Connect to a live neighbor. No diagonals.');return}
  if(to===4&&Object.values(s.links).filter(v=>v===4).length>=2){say('Intake full. Branch off a live belt.');return}
  act({op:'link',k,to});tone(380);until=0
@@ -138,8 +134,8 @@ function frame(ms){
  const end=!!s.won||seconds===0
  if(end&&!ended&&(!room||ready)&&panel.hidden){
   ended=true;drag=null
-  modal(s.won?s.round%3===2?'The house is empty':'Shift complete':'You live here now',
-  s.won?('All eight stations online. '+seconds+' seconds left. '+['The dishes are breathing again.','The floor grew another layer.','The eye knows your name.'][s.round%3]):count+' of 8 stations online. Start beside the drain and branch outward.',
+  modal(s.won?s.round%3===2?'Perfect run':'Shift complete':'Time’s up',
+  s.won?('All eight stations online. '+seconds+' seconds left. '+['Next shift, 110 seconds.','Final shift, 85 seconds.','Three shifts complete. Go for a faster run.'][s.round%3]):count+' of 8 stations online. Start beside the drain and branch outward.',
   s.won?'Next shift':'Retry shift',()=>{act({op:'next'});if(!room)ended=false})
  }
  if(room&&ended&&!end){ended=false;panel.hidden=true}

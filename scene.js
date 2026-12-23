@@ -11,15 +11,15 @@ export function createView(canvas){
  renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,80)
- scene.background=new T.Color(0x0b0c09)
+ scene.background=new T.Color(0x193449)
  cam.position.set(0,23,20);cam.lookAt(0,0,0)
  const key=new T.DirectionalLight(0xffe6a2,2.1)
  key.position.set(-5,12,-4);key.castShadow=true
  Object.assign(key.shadow.camera,{left:-10,right:10,top:11,bottom:-11,near:1,far:32})
  key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0006;key.shadow.normalBias=.026
- const sick=new T.PointLight(0xff3514,36,11),tube=new T.PointLight(0x92ffdf,36,11)
- sick.position.set(3,3,-2);tube.position.set(-3,4,0)
- scene.add(key,sick,tube,new T.HemisphereLight(0xd0ece1,0x654e50,1.15))
+ const sunlight=new T.PointLight(0xffde9d,26,11),tube=new T.PointLight(0xc3ebff,24,11)
+ sunlight.position.set(3,3,-2);tube.position.set(-3,4,0)
+ scene.add(key,sunlight,tube,new T.HemisphereLight(0xfff8ec,0x94bbdf,1.65))
  const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,24,16),disk=new T.CylinderGeometry(1,1,1,32)
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
  const parts=[]
@@ -38,11 +38,11 @@ export function createView(canvas){
  // Checkerboard porcelain, deep grout and a cutaway wall.
  b(black,0,-.46,.3,10.94,.8,11)
  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
-  b((i+j)%2?0x36554b:0x9e9c72,i,-.064,j+.3,.977,.12,.977)
+  b((i+j)%2?0x578590:0xe6d6aa,i,-.064,j+.3,.977,.12,.977)
   for(let q=0;q<2;q++)b(q?0x647065:0x7d8467,i,q+.45,-5.18,.97,.965,.35)
  }
  b(0x1e332d,0,2.2,-5.45,11,4.6,.5)
- for(let i=-26;i<=26;i++)b(i%2?0x4f5541:0x717052,i*.205,3.15,-5.13,.205,2.3,.09)
+ for(let i=-26;i<=26;i++)b(i%2?0x5495a6:0x95c6c2,i*.205,3.15,-5.13,.205,2.3,.09)
  for(const i of [-1,1]){
   b(teal,5.46*i,.47,.3,.2,1.1,11)
   b(cream,5.46*i,1.04,.3,.23,.06,11)
@@ -70,18 +70,17 @@ export function createView(canvas){
  }
  b(red,4.4,2.99,-2.8,.4,.32,.05,.1)
  b(black,0,3.4,-5,4.64,2.23,.26)
- b(0x701626,0,3.43,-4.83,4.38,1.99,.1)
- const eye=new T.Group();scene.add(eye);eye.position.set(0,3.5,-4.58);eye.rotation.x=-.57
- mesh(eye,ball,0xffd5a4,0,0,0,1.94,.87,.57)
- const iris=new T.Group();eye.add(iris)
- mesh(iris,ball,0xd54718,0,0,.49,.62,.68,.2)
- mesh(iris,ball,0x100b08,0,0,.64,.29,.56,.14)
- mesh(iris,ball,0xfffce4,-.14,.28,.8,.087,.085,.064,true)
- for(let i=0;i<24;i++){
-  const a=i*Math.PI/12
-  const vein=mesh(iris,box,0x64180e,.48*Math.cos(a),.52*Math.sin(a),.61,.17,.025,.02)
-  vein.rotation.z=a
- }
+ // The window looks out on a sunlit, slowly moving paper seascape.
+ const vista=new T.Group();scene.add(vista)
+ vista.position.set(0,3.54,-4.73);vista.rotation.x=-.58
+ const cutout=(g,col,x,y,z,w,h,d)=>mesh(vista,g,col,x,y,z,w,h,d,true)
+ cutout(box,0x6fd6ff,0,0,0,4.35,1.92,.05)
+ cutout(ball,0xffdb53,1.14,.28,.06,.51,.51,.04)
+ cutout(box,0x207cbd,0,-.55,.14,4.35,.82,.04)
+ const sail=cutout(new T.ConeGeometry(.29,.64,3),0xfff1cc,-.8,-.01,.22,1,1,1)
+ const boat=cutout(box,0xff714a,-.8,-.36,.22,.79,.13,.06)
+ for(let i=0;i<8;i++)cutout(box,0x8be4f3,i*.53-1.85,-.56-(i%3)*.1,.19,.3,.045,.02)
+ for(const x of [-1.52,-1.23,-.94])cutout(ball,0xfffaf0,x,x===-1.23?.57:.49,.13,.32,.14,.05)
  for(const x of [-4.42,-3.5])b(0x253126,x,3.27,-4.69,.86,1.95,.81)
  mesh(scene,box,0xbfffd8,-3.85,2.24,-4.32,2.19,.1,.16,true)
  const room=new T.Mesh(mergeGeometries(parts),mat)
@@ -141,10 +140,9 @@ export function createView(canvas){
  }
  function draw(s,t,drag,selected){
   if(w!==innerWidth||h!==innerHeight)resize()
-  iris.position.x=drag?drag.x*.14:.62*Math.sin(t*.92)
-  eye.scale.y=.98-.91*Math.pow(Math.max(Math.cos(t*1.41),0),150)
-  tube.intensity=36+2*Math.sin(t*7)+4*Math.cos(t*2)
-  sick.intensity=36+Math.sin(t*2)*9+s.round%3*12
+  sail.position.x=boat.position.x=1.48*Math.sin(t*.21)
+  sail.position.y=-.01+.038*Math.sin(t*2)
+  boat.position.y=sail.position.y-.35
   drain.rotation.y=t*.66
   brush.visible=!!drag&&!drag.link;line.visible=!!drag&&drag.link
   if(drag){
@@ -165,7 +163,7 @@ export function createView(canvas){
     transform.scale.set(size,size*(kind===0?.12:.64),size)
     transform.updateMatrix()
     spores.setMatrixAt(spores.count,transform.matrix)
-    spores.setColorAt(spores.count++,tint.setHex([0x821f13,0x8b470e,0x2a6670][kind]))
+    spores.setColorAt(spores.count++,tint.setHex([0xe87825,0x8b470e,0x2a6670][kind]))
    }
    glyph.geometry=clean?glyphs[1]:glyphs[i]
    glyph.material.color.setHex(clean?0xdfff50:colors[i])

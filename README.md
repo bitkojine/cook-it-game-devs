@@ -2,11 +2,11 @@
 
 [Enter the house](https://frostline-hex-729.crumb2468.chatgpt.site)
 
-A fever-dream housekeeping and automation game for touch screens. A huge eye watches the kitchen. The clock starts on your first scrub.
+A timed housekeeping and automation game in a sunlit seaside kitchen. The clock starts on your first scrub.
 
 1. Choose a matching shape on the dial. Mop red stains, wash gold dishes and vacuum blue dust. Rub back and forth across a mark to clean it. Wrong tools cost four seconds.
 2. Drag a clean green socket into the central drain or a connected neighbor. Belts run horizontally or vertically. The drain takes only two direct lines.
-3. Extend the network to all eight stations. Loose stations relapse after 24, 15 or 9 seconds depending on the shift. Wired stations send waste to the drain automatically.
+3. Extend the network to all eight stations. Unconnected stations need another pass after 24, 15 or 9 seconds depending on the shift. Wired stations send waste to the drain automatically.
 
 Three shifts repeat with 150, 110 and 85 seconds on the clock. Time continues in menus and while the page is closed.
 
