@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import worker from './dist/server/index.js'
-import {fresh,tiles,apply,advance,power,period,hub,stage,capacity,status,migrate} from './rules.js'
+import {fresh,tiles,apply,advance,power,period,hub,stage,capacity,status,migrate,previewBelt,beltError,priceLabel} from './rules.js'
 const gather={op:'gather',k:'-3,1'}
 const build=(k,type)=>({op:'build',k,type})
 const belt=(...path)=>({op:'belt',path})
@@ -155,4 +155,53 @@ test('an occupied scrap pile can still fund emergency power',()=>{
  doIt(s,gather,gather,gather,build('-3,1','dust'))
  doIt(s,gather,gather,gather,gather,build('-2,0','power'))
  assert.equal(power(s)[1],11)
+})
+
+function crowded(){
+ const s=fresh()
+ Object.assign(s.machines,{'0,0':'serve','3,1':'cook','2,0':'mix','0,-1':'wash','3,0':'water','3,2':'veg'})
+ s.links={'0,-1':['0,0'],'0,0':[hub],'3,0':['3,1'],'3,2':['3,1']}
+ return s
+}
+const viaDepot=['3,1','2,1','1,2','0,2',hub,'0,0']
+test('five-segment depot crossing is rejected atomically; detour delivers meals to original plater',()=>{
+ const s=crowded(),before=structuredClone(s.links)
+ assert.match(apply(s,belt(...viaDepot),s.time),/blocked by Depot \(0,1\)/)
+ assert.deepEqual(s.links,before)
+ const plan=previewBelt(s,viaDepot,'0,0')
+ assert.ok(plan.detour)
+ assert.equal(plan.path[0],'3,1')
+ assert.equal(plan.path.at(-1),'0,0')
+ assert.deepEqual(s.links,before)
+ doIt(s,belt(...plan.path))
+ for(const [k,out] of Object.entries(before))assert.deepEqual(s.links[k],out)
+ s.machines['-2,0']='power'
+ s.cargo['3,1']='meal'
+ wait(s,plan.path.length)
+ assert.equal(s.bins['0,0'].meal,1)
+})
+test('surrounded plater gives blocker coordinates and offers no path',()=>{
+ const s=crowded()
+ Object.assign(s.machines,{'1,0':'power','1,-1':'power','-1,0':'power','-1,1':'power'})
+ const plan=previewBelt(s,viaDepot,'0,0')
+ assert.equal(plan.path,undefined)
+ assert.match(plan.error,/Depot \(0,1\)/)
+})
+test('preserve valid hand routing and reject off-grid, truncated and invalid endpoints',()=>{
+ const s=crowded(),path=['3,1','2,1','1,1','1,0','0,0']
+ assert.deepEqual(previewBelt(s,path,'0,0'),{path})
+ assert.match(previewBelt(s,path,undefined).error,/Missing endpoint/)
+ assert.match(previewBelt(s,path.slice(0,-1),'0,0').error,/interrupted/)
+ assert.match(previewBelt(s,['3,1','3,0'],'3,0').error,/cannot receive/)
+ assert.equal(priceLabel('water'),'1 part')
+ assert.equal(priceLabel('serve'),'2 parts')
+})
+test('new co-op machine invalidates a pending route without phantom changes',()=>{
+ const s=crowded(),plan=previewBelt(s,viaDepot,'0,0')
+ const k=plan.path[1],before=structuredClone(s.links)
+ s.machines[k]='press'
+ const reason=beltError(s,plan.path)
+ assert.match(reason,/blocked by Press/)
+ assert.equal(apply(s,belt(...plan.path),s.time),reason)
+ assert.deepEqual(s.links,before)
 })

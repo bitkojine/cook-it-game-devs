@@ -139,18 +139,60 @@ export function advance(s,now){
  s.time+=ticks*period
 }
 export const currency=t=>plans[t].stage<2?'parts':'components'
+export function priceLabel(t){
+ const n=plans[t].price
+ return n+(currency(t)==='parts'?' scrap':n===1?' part':' parts')
+}
+export function beltError(s,p){
+ if(!Array.isArray(p)||p.length<2)return 'Missing endpoint · drag to a second tile'
+ if(p.length>100||new Set(p).size!==p.length)return 'Use a continuous route without loops'
+ if(!valid(p[0]))return 'Choose an accessible starting tile'
+ if(p[0]===hub||s.machines[p[0]]==='power')return 'No belt output at '+p[0]
+ for(let i=1;i<p.length;i++){
+  const k=p[i]
+  if(!adjacent(p[i-1],k))return 'Route around obstacles · gap after '+p[i-1]
+  if(!s.machines[k])continue
+  const name=labels[s.machines[k]]+' ('+k+')'
+  if(i<p.length-1)return 'Route blocked by '+name+' · drag around it'
+  if(k!==hub&&!recipe(s,k)?.needs.length)return name+' cannot receive a belt'
+ }
+}
+
+// Preserve hand-drawn paths. Only suggest a short bypass for an occupied
+// intermediate tile, never crossing another belt or changing the destination.
+export function previewBelt(s,path,end){
+ if(!valid(end))return {error:'Missing endpoint · release on a clear tile or input'}
+ if(path.at(-1)!==end)return {error:'Route interrupted before ('+end+') · drag around obstacles'}
+ const error=beltError(s,path)
+ if(!error)return {path}
+ const start=path[0]
+ if(!path.slice(1,-1).some(k=>s.machines[k]))return {error}
+ const seen=new Set([start,...Object.keys(s.links),...Object.values(s.links).flat(),...Object.keys(s.cargo)])
+ const queue=[[start]]
+ for(const route of queue){
+  if(route.length>=Math.min(path.length+2,100))continue
+  const {q,r}=tiles[route.at(-1)]
+  for(const [x,y] of dirs){
+   const k=(q+x)+','+(r+y)
+   if(k===end){
+    const candidate=[...route,k]
+    return beltError(s,candidate)?{error}:{path:candidate,detour:true}
+   }
+   if(!valid(k)||seen.has(k)||s.machines[k])continue
+   seen.add(k)
+   queue.push([...route,k])
+  }
+ }
+ return {error}
+}
 export function apply(s,m,now){
  advance(s,now)
  const {op,k}=m
  if(!op)return
  if(op==='belt'){
   const p=m.path
-  if(!Array.isArray(p)||p.length<2||p.length>100||!p.every(valid)||new Set(p).size!==p.length)return 'Use a continuous route without loops'
-  for(let i=1;i<p.length;i++){
-   const a=p[i-1],b=p[i]
-   if(!adjacent(a,b)||a===hub||s.machines[a]==='power'||(s.machines[b]&&b!==hub&&!recipe(s,b)?.needs.length))return 'Route around obstacles and collectors'
-   if(i<p.length-1&&s.machines[b])return 'End the line at the machine'
-  }
+  const error=beltError(s,p)
+  if(error)return error
   for(let i=1;i<p.length;i++){
    const a=p[i-1],b=p[i],old=s.links[a]||[]
    s.links[a]=(stage(s)>=4||s.tech.includes(1))&&!m.replace?[...new Set([...old,b])].slice(-2):[b]
@@ -182,7 +224,7 @@ export function apply(s,m,now){
   if(stage(s)<plan.stage)return 'Complete the previous delivery first'
   if(s.machines[k])return 'Tile occupied'
   if(plan.needs?.length===0?tiles[k].kind!==t:tiles[k].kind)return 'Choose a matching tile'
-  if(s[wallet]<plan.price)return 'Need '+plan.price+' '+(wallet==='parts'?'scrap':'components')
+  if(s[wallet]<plan.price)return 'Need '+priceLabel(t)
   if((s.links[k]||s.cargo[k]||Object.values(s.links).some(p=>p.includes(k)))&&!plan.needs?.length)return 'Clear the belt first'
   if(s.cargo[k]&&!plan.needs.includes(s.cargo[k]))return 'Incompatible cargo on this tile'
   if(s.cargo[k]){s.bins[k]={[s.cargo[k]]:1};delete s.cargo[k]}
