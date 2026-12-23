@@ -1,49 +1,74 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>cook it game devs — Kitchen Works</title>
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dinner Rush · Cook it game devs</title>
 <style>
-*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-:root{color:#e7e4c9;background:#193449;font:bold 13px 'Courier New',monospace;--acid:#ffe169}
-body{margin:0;overflow:hidden}
-canvas{position:fixed;inset:0;touch-action:none;width:100%;height:100%}
-header,footer{position:fixed;left:50%;width:min(94%,760px);transform:translateX(-50%);z-index:1}
-header{top:max(13px,env(safe-area-inset-top))}
-nav,section{display:flex;align-items:center;gap:8px}
-h1{font:italic 1000 clamp(18px,5vw,25px)/.93 Arial,sans-serif;letter-spacing:-1.3px;margin:0 auto 0 0;text-transform:uppercase}
-h1 span{display:block;color:var(--acid)}
-button{cursor:pointer;background:#102c41;color:inherit;font:inherit;border:1px solid #87a8b8;min-width:44px;min-height:44px;text-transform:uppercase;padding:0 12px}
-button:active{color:#141510;background:var(--acid)}
-section{border-top:1px solid #87a8b8;margin-top:8px;padding-top:6px;justify-content:space-between;font-size:12px;letter-spacing:1px}
-#clock{font-size:23px;color:var(--acid);letter-spacing:-1px}
-footer{bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center}
-#hint{font:700 14px/1.3 Arial;text-align:center;margin:0 0 10px;text-shadow:0 1px 5px black}
-#dial{width:158px;height:158px;position:relative;border-radius:50%;border:1px solid #838773;background:repeating-conic-gradient(#767764 0 1deg,transparent 1deg 6deg),#142f45;box-shadow:0 0 0 5px #0e100e,0 0 0 6px #444636,inset 0 0 16px black;touch-action:none}
-#dial:before{content:'';position:absolute;inset:9px;border-radius:50%;background:radial-gradient(#30322a,#11130e)}
-#dial button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;font:25px Arial;touch-action:none}
-#dial .on,#next{background:var(--acid);color:#111;border-color:var(--acid)}
-#tool{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:12px;color:var(--acid)}
-aside{position:fixed;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90%,400px);background:#142f45;padding:22px;border:1px solid #969877;box-shadow:0 0 0 100vmax #12324b99;font:15px/1.5 Arial;max-height:92dvh;overflow:auto}
-h2{font:bold 23px monospace;color:var(--acid);margin:0 0 10px;text-transform:uppercase}
-#next{width:100%;margin-top:16px;font-weight:bold}
-#sound{position:absolute;right:0;bottom:0;font-size:11px}
-@media(max-height:650px){header,footer{width:23%;left:2%;transform:none}footer{left:auto;right:2%;bottom:20%}nav,section{flex-wrap:wrap}h1{width:100%}#sound{bottom:-60px}#dial{transform:scale(.88)}}
-header,footer{background:#10283cf2;border:1px solid #527285;padding:10px;border-radius:12px;width:min(96%,660px)}
-#dial{width:136px;height:136px;margin:6px 0}
-#dial button{font-size:20px}
-#tool{font-size:10px}
-#hint{font:600 14px/1.3 system-ui;margin:0 auto 9px;color:#ffdd85}
-#clock{font-size:14px}
-#sound{position:static}
-footer{display:grid;grid-template-columns:1fr 146px 1fr;justify-items:center;gap:3px}
-#hint{grid-column:1/-1}
-footer div.stack{display:grid;gap:6px}
-footer .stack button{padding:0 6px;min-width:76px;font-size:12px}
-#copy button{margin:4px 0}
-section{letter-spacing:0}
-@media(max-height:650px){header,footer{width:24%;left:1%;font-size:11px}footer{left:auto;right:1%;bottom:3%;display:flex}footer div.stack{display:flex;gap:2px}footer .stack button{min-width:40px;font-size:10px}#dial{transform:scale(.9);margin:0}#hint{font-size:12px}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;--gold:#ffda69;--line:#416077;--ink:#11293a;--muted:#bad2df;--safe:max(8px,env(safe-area-inset-bottom))}
+body{margin:0;color:#f7fbff;background:#246687;font:600 14px/1.35 system-ui;overflow:hidden;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button,input{font:inherit;color:inherit;background:#203e54;border:1px solid var(--line);border-radius:8px;min-height:44px;min-width:44px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:white}
+button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+button[aria-pressed=true],.primary{background:var(--gold);color:#152736;border-color:#ffe69a}
+button[data-locked=true]{background:#182e40;color:#bed0dc}
+svg{width:21px;height:21px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header,footer,#info,#pending{position:fixed;background:var(--ink);box-shadow:0 3px 14px #06233642;border:1px solid #547085;border-radius:13px;left:50%;transform:translateX(-50%);width:min(780px,calc(100% - 16px))}
+header{top:max(8px,env(safe-area-inset-top));padding:6px}
+nav,.row{display:flex;align-items:center;gap:5px}
+.stat{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+strong{display:block;color:white;font-size:16px;font-variant-numeric:tabular-nums}
+#crew{font-size:12px}
+#goal{text-align:left;flex:1;background:none;border:0;color:var(--gold);font-size:13px}
+#goal span{float:right;color:#c0dbec}
+footer{bottom:var(--safe);padding:6px}
+#tools button,#tabs button,#slots button{flex:1;display:grid;place-items:center;align-content:center;gap:1px;font-size:12px;padding:2px;white-space:nowrap}
+#tabs{margin:5px 0}
+#tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--muted);font-size:13px}
+#tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#slots button{height:69px}
+#slots svg{width:25px;height:25px}
+small{font-size:11px;font-weight:600}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe) + 188px);background:#102637ee;color:#fff4c9;border-radius:9px;padding:7px 12px;width:max-content;max-width:95%;text-align:center;pointer-events:none;font-size:13px}
+#info,#pending{bottom:calc(var(--safe) + 187px);padding:10px;width:min(410px,96%)}
+#info button{float:right}
+#details{font-size:13px;line-height:1.55}
+b{color:var(--gold)}
+#pending button{flex:1}
+dialog{background:var(--ink);color:inherit;border:1px solid #7590a6;border-radius:16px;padding:16px;width:min(415px,94%);max-height:86dvh;line-height:1.55}
+dialog::backdrop{background:#09223588}
+dialog button,input{width:100%;margin-top:7px}
+h2{margin:0;font-size:20px}
+#copy{margin:10px 0;font-weight:450}
+#copy article{margin:8px 0;padding:9px;border-radius:8px;background:#1f3b51}
+[hidden]{display:none!important}
+@media(min-width:800px){#slots button,#tools button{font-size:14px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap}#tools svg{margin-right:5px}#slots small{width:100%}}
+@media(max-width:365px){#slots button,#tools button,.stat{font-size:11px}small{font-size:10px}#crew{padding:1px}#goal{font-size:12px}}
+@media(orientation:landscape) and (max-height:560px){
+ header,footer,#pending,#info,#hint{transform:none;width:30%;font-size:12px}
+ header{left:max(5px,env(safe-area-inset-left));width:39%}
+ footer{left:auto;right:max(5px,env(safe-area-inset-right));width:35%}
+ #tools,#slots{display:grid;grid-template-columns:repeat(3,1fr)}
+ #tools button,#slots button{display:flex;flex-direction:column;justify-content:center;font-size:11px;height:50px;gap:0;flex-wrap:nowrap}
+ #tools button{height:44px}
+ #slots svg{height:17px}
+ #tabs button{font-size:12px}
+ #hint,#pending,#info{left:max(5px,env(safe-area-inset-left));bottom:var(--safe);width:38%}
+ #goal,.stat{font-size:11px}
+}
 </style>
-<canvas id="c"></canvas>
-<header><nav><h1>cook it<span>game devs</span></h1><button id="crew">Co-op</button><button id="help">?</button></nav>
-<section><span id="night"></span><strong id="clock"></strong><span id="score"></span></section></header>
-<footer><div id="hint">Starting the works…</div><div class="stack"><button id="lab">Research</button><button id="home">Center</button></div><div id="dial"><div id="tool"></div></div><div class="stack"><button id="remove">Remove</button><button id="sound">Audio off</button></div></footer>
-<aside id="panel" hidden><h2 id="heading"></h2><div id="copy"></div><button id="next"></button></aside>
+<canvas id="c" aria-label="Factory map. Drag to pan, pinch to zoom, tap to inspect."></canvas>
+<header>
+<nav><div class="stat">Scrap<strong id="parts">0</strong></div><div class="stat">Parts<strong id="components">0</strong></div><div class="stat">Power<strong id="grid">0/3</strong></div><div class="stat">Orders<strong id="orders">0</strong></div><button id="crew">Co-op</button><button id="menu" aria-label="Game menu">☰</button></nav>
+<nav><button id="goal"></button></nav>
+</header>
+<footer>
+<nav id="tools" aria-label="Tools"></nav>
+<nav id="tabs" aria-label="Build categories"></nav>
+<nav id="slots" aria-label="Build machines"></nav>
+</footer>
+<div id="hint" role="status"></div>
+<section id="info" hidden><button id="close" aria-label="Close inspector">✕</button><div id="details"></div></section>
+<section id="pending" hidden><div id="review"></div><div class="row"><button id="cancel">Cancel</button><button id="confirm" class="primary">Confirm</button></div></section>
+<dialog id="panel" aria-labelledby="heading"><h2 id="heading"></h2><div id="copy"></div><button id="next" class="primary">Close</button></dialog>
 <script type="module" src="/works.js"></script></html>

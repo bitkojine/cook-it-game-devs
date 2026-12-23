@@ -1,4 +1,4 @@
-import {fresh,apply} from "./rules.js"
+import {fresh,apply,migrate} from "./rules.js"
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export default {async fetch(req,env){
  const url=new URL(req.url)
@@ -22,13 +22,18 @@ export default {async fetch(req,env){
   const row=await sql('SELECT rev,data FROM rooms WHERE id=?','works:'+m.id).first()
   if(!row)return json({},404)
   let s=JSON.parse(row.data),now=Date.now()
-  if(s.version!==3)s=fresh()
+  if(![3,4].includes(s.version))return json({},409)
+  const upgraded=s.version===3
+  s=migrate(s,now)
   for(const p in s.players)if(now-s.players[p]>9000)delete s.players[p]
   if(Object.keys(s.players).length>=8&&!s.players[m.player])return json({},403)
   const heartbeat=!s.players[m.player]||now-s.players[m.player]>4000
   s.players[m.player]=now
-  const error=apply(s,m,now)
-  if(!heartbeat&&!m.op)return json({...s,now,players:Object.keys(s.players).length})
+  const retry=m.actionId&&s.recent[m.player]?.id===m.actionId
+  const error=retry?s.recent[m.player].error:apply(s,m,now)
+  if(m.op&&valid(m.actionId))s.recent[m.player]={id:m.actionId,error}
+  for(const p in s.recent)if(!s.players[p])delete s.recent[p]
+  if(!upgraded&&!heartbeat&&!m.op)return json({...s,now,players:Object.keys(s.players).length})
   const result=await sql('UPDATE rooms SET data=?,rev=rev+1 WHERE id=? AND rev=?',JSON.stringify(s),'works:'+m.id,row.rev).run()
   if(result.meta.changes)return json({...s,now,players:Object.keys(s.players).length,error})
  }

@@ -1,9 +1,12 @@
 import {createView} from './scene.js'
-import {tiles,hub,labels,cost,tech,advance,apply,fresh,power,adjacent,valid} from './rules.js'
+import {tiles,hub,labels,items,plans,advance,apply,fresh,power,adjacent,valid,recipe,status,capacity,period,migrate,currency,stage,milestones} from './rules.js'
 const $=id=>document.getElementById(id)
-const [c,crew,copy,help,panel,heading,next,hint,dial,tool,clock,score,night,sound]=['c','crew','copy','help','panel','heading','next','hint','dial','tool','clock','score','night','sound'].map($)
-function modal(title,msg,label='Back',fn=()=>{}){
- panel.hidden=false;heading.textContent=title;copy.innerHTML=msg;next.textContent=label;next.onclick=()=>{panel.hidden=true;fn()}
+const [c,crew,copy,panel,heading,next,hint]=['c','crew','copy','panel','heading','next','hint'].map($)
+
+function modal(title,msg,label='Close',fn=()=>{}){
+ heading.textContent=title;copy.innerHTML=msg;next.textContent=label
+ next.onclick=()=>{panel.close();fn()}
+ if(!panel.open)panel.showModal()
 }
 const room=location.hash.match(/^#join=([a-f0-9-]{36})$/)?.[1], player=crypto.randomUUID()
 let busy=false,ready=false,online=0
@@ -18,7 +21,7 @@ async function api(data){
 }
 function leaveRoom(){window.history.replaceState(null,'',location.pathname);location.reload()}
 function shareRoom(){
- modal('Crew • '+online+' online','Anyone with the link can build and dismantle machines.<br><br><button id="invite">Share link</button> <button id="solo">Leave room</button><br><input readonly aria-label="Room link" style="width:100%;margin-top:12px;font-size:16px;user-select:text">')
+ modal('Co-op','<strong id="presence">Loading crew</strong>Anyone with the link can build and dismantle machines.<br><br><button id="invite">Share link</button> <button id="solo">Leave room</button><br><input readonly aria-label="Room link" style="width:100%;margin-top:12px;font-size:16px;user-select:text">')
  const input=copy.querySelector('input');input.value=location.href;input.onclick=()=>input.select()
  document.getElementById('solo').onclick=leaveRoom
  document.getElementById('invite').onclick=async e=>{
@@ -30,12 +33,20 @@ crew.onclick=()=>room?shareRoom():modal('Co-op','Enter a shared factory for up t
  try{const r=await api({op:'create'});try{sessionStorage.setItem('newRoom',r.id)}catch{};location.hash='join='+r.id}
  catch{crew.disabled=false;modal('Could not create room','Check your connection and try again.')}
 })
-let s=fresh(),selected=0,drag=null,offset=0,notice='',until=0,pending=[],ended=false
-const key='cook.works.v3'
-if(!room)try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
-function save(){if(!room)try{localStorage.setItem(key,JSON.stringify(s))}catch{}}
+let s=fresh(),selected='hand',drag,offset=0,notice='',until=0,pending=[],inspected,proposal,target=hub
+const key='cook.works.v4'
+let saveEnabled=!room
+function save(){if(saveEnabled)try{localStorage.setItem(key,JSON.stringify(s))}catch{say('Save unavailable · storage full')}}
 function now(){return Date.now()+offset}
-function say(text,ms=1900){notice=text;until=now()+ms}
+function say(text,ms=2600){notice=text;until=now()+ms}
+if(!room)try{
+ const data=localStorage.getItem(key)||localStorage.getItem('cook.works.v3')
+ if(data){
+  const old=JSON.parse(data)
+  s=migrate(old)
+  if(old.version===3)say('Factory imported. Existing washers still take soap.',6500)
+ }
+}catch{saveEnabled=false;say('Save unreadable. Original retained. This session will not save.',10000)}
 async function sync(){
  if(!room||busy||document.hidden)return
  busy=true
@@ -47,23 +58,24 @@ async function sync(){
   if(a.error)say(a.error)
   s=a
   for(const p of pending)apply(s,p,now())
-  online=a.players;ready=true;crew.textContent='Crew '+online
+  online=a.players;ready=true
   try{if(sessionStorage.getItem('newRoom')===room){sessionStorage.removeItem('newRoom');shareRoom()}}catch{}
- }catch(e){ready=false;crew.textContent='Retry';say(e.message+' • reconnecting')}
+ }catch(e){ready=false;say(e.message+' · retrying')}
  finally{busy=false;if(ready&&pending.length)sync()}
 }
 function act(m){
+ if(room&&!ready){say('Waiting for crew connection');return false}
  const error=apply(s,m,now())
  if(error){say(error);tone(170);return false}
- if(room){pending.push(m);sync()}else save()
+ if(room){pending.push({...m,actionId:crypto.randomUUID()});sync()}else save()
  tone(500);return true
 }
 let audio
-sound.onclick=()=>{
- if(!audio){
-  audio=new AudioContext()
- }else if(audio.state==='running'){audio.suspend();sound.textContent='Audio off';return}
- audio.resume();sound.textContent='Audio on'
+async function toggleSound(){
+ if(!audio)audio=new AudioContext()
+ if(audio.state==='running'&&$('sound').textContent==='Audio on')await audio.suspend()
+ else{await audio.resume();tone(500)}
+ $('sound').textContent=audio.state==='running'?'Audio on':'Audio off'
 }
 function tone(hz){
  if(!audio||audio.state!=='running')return
@@ -72,52 +84,108 @@ function tone(hz){
  g.gain.value=.16;g.gain.exponentialRampToValueAtTime(.001,t+.25)
  o.connect(g).connect(audio.destination);o.start();o.stop(t+.26)
 }
-const modes=['hand','collect','belt','wash','power','inspect']
-const names=['Hand','Intake','Belt','Wash','Power','Info']
-const symbols=['✋','◆','❯❯','◉','ϟ','?']
-const buttons=modes.map((mode,i)=>{
- const b=document.createElement('button'),a=i*Math.PI/3
- b.style.left=50+34*Math.sin(a)+'%';b.style.top=50-34*Math.cos(a)+'%'
- b.textContent=symbols[i];b.setAttribute('aria-label',names[i]);dial.append(b)
- b.onclick=()=>select(i);return b
-})
-function select(i){
- selected=i;buttons.forEach((b,j)=>b.className=i===j?'on':'')
- $('remove').className=i===6?'on':''
- tool.textContent=names[i]||'Erase';tone(320);until=0
+const icons={
+ hand:'M6 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v9l-3 5H9l-7-8q0-3 4-1',
+ belt:'M4 5h16M4 19h16M6 9l3 3-3 3m7-6 3 3-3 3',
+ inspect:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+ remove:'M3 9l5-5 3 3 4-3 6 6-4 4-3-3L5 21l-3-3 9-10',
+ undo:'M3 11l5-6M3 11l5 5M3 11h12q7 0 5 9',
+ dust:'M3 16h18v4H3zM6 16l2-9h8l2 9M12 7V3h7',
+ press:'M3 3h18v4H3zM12 7v5M7 12h10M4 8v12h16V8M9 17h6',
+ water:'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2M9 15l2 3',
+ power:'M14 2L4 14h7l-1 8 10-13h-7z',
+ soap:'M16 2l-5 12M6 13h11l3 8H3zM9 17l-1 4M13 17l1 4',
+ plate:'M2 7h20l-4 4H6zM3 13l3 3h12l3-3M3 18l3 3h12l3-3',
+ mix:'M4 9h16l-3 11H7zM12 14V3h6M9 13h6',
+ wash:'M4 3h16v18H4zM5 7h14M16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ veg:'M12 8Q0 3 5 17Q7 23 12 20Q20 24 20 12Q20 6 12 8M12 8Q11 2 17 2Q16 7 12 8',
+ cook:'M3 10h18l-3 10H6zM1 12h3m16 0h3M8 7Q5 5 8 2M15 7Q12 5 15 2',
+ serve:'M2 18h20M4 15a8 8 0 0 1 16 0zM12 7V4h1'
 }
-select(0)
-function turn(e){
- const r=dial.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
- if(Math.hypot(x,y)>20)select((Math.round(Math.atan2(x,-y)*3/Math.PI)+6)%6)
-}
-dial.onpointerdown=e=>{dial.setPointerCapture(e.pointerId);turn(e)}
-dial.onpointermove=e=>{if(dial.hasPointerCapture(e.pointerId))turn(e)}
-$('remove').onclick=()=>select(selected===6?0:6)
-help.onclick=()=>modal('Kitchen Works',`<b>01 · Bootstrap</b><br>Tap copper scrap three times with Hand. Select ◆ Intake and tap the pile to build a vacuum. Select ❯❯ Belt and drag from the vacuum into the red depot. Each load becomes a part.<br><br><b>02 · Production</b><br>Use Intake on blue suds and dirty dishes. Build a dynamo and a washer on empty tiles. Draw two belts into the washer and one from it to the depot.<br><br><b>03 · Expand</b><br>Research upgrades with each shipment. Ship 50 clean plates, then keep building. Power overload stops the whole line. Remove refunds machines.<br><br>Drag with Hand to pan. Pinch or scroll to zoom. Two fingers pan while building. Tap ? on the dial to inspect.`)
-$('lab').onclick=()=>{
- modal('Research · '+s.science+' points',tech.map(([title,n,desc],i)=>'<button id="tech'+i+'" '+(s.tech.includes(i)||s.science<n?'disabled':'')+'>'+title+' · '+(s.tech.includes(i)?'Online':n+' pts')+'</button><br>'+desc+'<br>').join('')+'<br>Each clean plate delivered earns one point.')
- tech.forEach((_,i)=>$('tech'+i).onclick=()=>{act({op:'tech',i});panel.hidden=true})
-}
-let view,target=hub
-try{view=createView(c)}catch(e){modal('WebGL 2 required','Use a WebGL 2 browser.','Reload',()=>location.reload());throw e}
-$('home').onclick=()=>view.home()
-const itemNames={dust:'Copper scrap',plate:'Dirty dishes',soap:'Suds',clean:'Clean plate'}
-function tap(k){
- if(!valid(k))return say('Choose an accessible floor tile')
- target=k
- const kind=tiles[k].kind,type=s.machines[k],mode=modes[selected]
- if(selected===6){if(act({op:'remove',k}))say('Tile cleared');return}
- if(mode==='inspect'||type||mode==='hand'&&kind!=='dust'){
-  const bin=s.bins[k]
-  say((labels[type]||itemNames[kind]||(s.links[k]?'Belt':'Open floor'))+(bin?' · '+bin.plate+' dishes / '+bin.soap+' suds':'')+(s.cargo[k]?' · '+itemNames[s.cargo[k]]:'')+(s.links[k]?' → '+s.links[k].join(' / '):''),3200)
-  return
+const groups={Basics:['dust','press','power'],Cleaning:['water','soap','mix','plate','wash'],Kitchen:['veg','cook','serve']}
+const names={...labels,hand:'Hand',belt:'Belt',inspect:'Inspect',remove:'Remove',undo:'Cancel'}
+const desc={dust:'Tap copper scrap',power:'Place on open floor for +8 power',press:'Place directly on a scrap belt',water:'Tap a blue well',soap:'Tap cyan bubbles',plate:'Tap stacked dishes',mix:'Place near water and soap',wash:'Connect detergent and dirty plates',veg:'Tap a vegetable patch',cook:'Feed water and produce',serve:'Feed meals and clean plates',belt:'Drag from a machine to its destination',remove:'Tap a machine or belt to review removal',inspect:'Tap a machine or belt for live details'}
+const text=(el,v)=>{if(el.textContent!==String(v))el.textContent=v}
+const price=t=>plans[t].price+(currency(t)==='parts'?' scrap':' parts')
+let category='Basics'
+function makeSlot(id,t){
+ const b=document.createElement('button')
+ b.id=t;b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[t]+'"/></svg>'+names[t]+(plans[t]?'<small></small>':'')
+ b.onclick=()=>{
+  if(t==='undo')return clear()
+  if(plans[t]?.stage>stage(s))return showProgress()
+  clear();selected=t
  }
- if(mode==='hand'){act({op:'gather',k});return}
- if(mode==='collect'&&!kind)return say('Choose copper scrap, blue suds or dishes')
- if(mode==='belt')return say('Drag from the output to the receiving machine')
- const machine=mode==='collect'?kind:mode
- if(act({op:'build',k,type:machine})){select(machine==='dust'||machine==='wash'?2:0);say(labels[machine]+' installed',850)}
+ $(id).append(b)
+}
+for(const t of ['hand','belt','inspect','remove','undo'])makeSlot('tools',t)
+function change(cat){
+ category=cat;clear();$('slots').replaceChildren()
+ for(const t of groups[category])makeSlot('slots',t)
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b.textContent===cat))
+}
+for(const cat in groups){
+ const b=document.createElement('button');b.textContent=cat;b.onclick=()=>change(cat);$('tabs').append(b)
+}
+function clear(){
+ selected='hand';proposal=null;drag=null;inspected=null;until=0
+ $('pending').hidden=$('info').hidden=true
+}
+change(category)
+function showProgress(){
+ modal('Factory milestones','<div id="milestones"></div>Upgrades unlock automatically. Tap a machine with Inspect to check its recipe.')
+ updateProgress()
+}
+function updateProgress(){
+ if(!$('milestones'))return
+ const html=milestones.map(([field,n,name,reward],i)=>'<article><b>'+(stage(s)>i||i===4&&s.express?'✓ ':s[field]+' / '+n+' · ')+name+'</b><br>'+reward+'</article>').join('')
+ if($('milestones').innerHTML!==html)$('milestones').innerHTML=html
+}
+$('goal').onclick=showProgress
+$('menu').onclick=()=>{
+ modal('Dinner Rush','<button id="center">Center view</button><button id="sound">Audio '+(audio?.state==='running'?'on':'off')+'</button><button id="help">How to play</button>')
+ $('center').onclick=()=>{view.home();panel.close()}
+ $('sound').onclick=toggleSound
+ $('help').onclick=()=>modal('How to play',`Tap orange scrap three times. Build a vacuum there. Drag a belt to the red depot and confirm. Place a press directly on that line for parts.<br><br>One dynamo adds 8 power. Overload stops the factory. You can always gather scrap by hand.<br><br>Cleaning · Pump water and mop soap into a mixer. Feed detergent and dirty plates to a washer. Ship clean plates to the depot.<br><br>Kitchen · Cook produce with water. Route meals and clean plates to a plater. Deliver orders to the depot.<br><br>Drag to pan. Pinch or scroll to zoom. Two fingers pan in belt mode. Belts set direction. Remove refunds construction costs and clears contents. Open the goal strip for unlocks.`)
+}
+let view
+try{view=createView(c)}catch(e){modal('WebGL 2 required','Use a WebGL 2 browser.','Reload',()=>location.reload());throw e}
+function inspect(k){
+ clear();inspected=k;$('info').hidden=false
+}
+function updateInspector(){
+ const k=inspected,t=s.machines[k],r=recipe(s,k),out=s.cargo[k]
+ const title=labels[t]||(s.links[k]||out?'Belt':items[tiles[k].kind]||'Floor')
+ let html='<strong>'+title+' · '+k+'</strong><b>'+status(s,k)+'</b>'
+ if(r){
+  const ticks=r.ticks*period/1000
+  html+='<br>'+(r.needs.map(i=>items[i]+' '+(s.bins[k]?.[i]||0)+'/'+capacity).join(' + ')||'Extract')+' → '+items[r.out]+' '+(out?1:0)+'/1'
+  html+='<br>'+Math.round(60/ticks)+'/min max · '+r.draw+' power · '+Math.floor((s.progress[k]||0)*100/r.ticks)+'%'
+  if(s.legacy[k])html+='<br>Original washer · soap recipe retained'
+ }else if(t==='hub')html+='<br>'+s.shipped+' plates · '+s.orders+' orders · '+s.rate+'/min'
+ else if(out)html+='<br>'+items[out]+' 1/1'
+ if(s.links[k])html+='<br>Output → '+s.links[k].join(' / ')
+ if($('details').innerHTML!==html)$('details').innerHTML=html
+}
+function review(m){
+ proposal=m;inspected=null;$('info').hidden=true;$('pending').hidden=false
+ $('review').textContent=m.op==='belt'?'Build '+(m.path.length-1)+' belt segments?':'Remove '+(labels[m.expected]||'belt')+' and clear its contents? Full build refund.'
+}
+$('close').onclick=$('cancel').onclick=clear
+$('confirm').onclick=()=>{const m=proposal;clear();if(m&&act(m))say(m.op==='belt'?'Route built':'Removed',800)}
+window.onkeydown=e=>{if(e.key==='Escape')clear()}
+function tap(k){
+ if(!valid(k))return say('Choose an accessible tile')
+ target=k
+ if(selected==='remove'){
+  if(k===hub)return say('The depot stays here')
+  return review({op:'remove',k,expected:s.machines[k]})
+ }
+ if(selected==='hand'&&tiles[k].kind==='dust')return act({op:'gather',k})
+ if(selected==='inspect'||selected==='hand'||s.machines[k])return inspect(k)
+ if(selected==='belt')return say(desc.belt)
+ const type=selected
+ if(act({op:'build',k,type})){clear();say(labels[type]+' built',700)}
 }
 const fingers=new Map()
 function measure(){
@@ -126,11 +194,11 @@ function measure(){
 }
 let pinch
 c.onpointerdown=e=>{
- if(!panel.hidden||room&&!ready)return
+ if(panel.open||proposal||room&&!ready)return
  const x=e.clientX,y=e.clientY,k=view.pick(x,y)
  c.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x,y})
  if(fingers.size>1){drag=null;pinch=measure();return}
- drag={x,y,k,id:e.pointerId,path:selected===2&&valid(k)?[k]:[],moved:false,startX:x,startY:y}
+ drag={x,y,k,id:e.pointerId,path:selected==='belt'&&valid(k)?[k]:[],moved:false,startX:x,startY:y}
 }
 c.onpointermove=e=>{
  const x=e.clientX,y=e.clientY
@@ -142,12 +210,12 @@ c.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return
  const dx=x-drag.x,dy=y-drag.y
  if(Math.hypot(x-drag.startX,y-drag.startY)>7)drag.moved=true
- if(drag.moved&&selected!==2)view.pan(dx,dy)
- if(selected===2&&drag.path.length){
+ if(drag.moved&&selected!=='belt')view.pan(dx,dy)
+ if(selected==='belt'&&drag.path.length){
   const n=Math.ceil(Math.hypot(dx,dy)/5)
   for(let i=1;i<=n;i++){
    const k=view.pick(drag.x+dx*i/n,drag.y+dy*i/n),p=drag.path
-   if(!adjacent(p.at(-1),k))continue
+   if(!adjacent(p[p.length-1],k))continue
    if(p.includes(k))p.length=p.indexOf(k)+1
    else p.push(k)
   }
@@ -159,41 +227,57 @@ c.onpointerup=e=>{
  c.onpointermove(e);fingers.delete(e.pointerId)
  if(!drag||e.pointerId!==drag.id)return
  const {path,moved,k}=drag;drag=null
- if(path.length>1){if(act({op:'belt',path})){target=path.at(-1);if(target===hub)select(0);say('Belt installed',700)}}
+ if(path.length>1)review({op:'belt',path})
  else if(!moved)tap(k)
 }
 c.onwheel=e=>{e.preventDefault();view.pan(0,0,Math.exp(-e.deltaY*.001)) }
-if(room){sync();setInterval(sync,350)}
+if(room){sync();setInterval(sync,450);document.addEventListener('visibilitychange',sync)}
 function guidance(load,cap){
- if(load>cap)return ['Overload! Build a dynamo ϟ on open floor (4 parts).']
  const find=t=>Object.keys(s.machines).find(k=>s.machines[k]===t)
- const vacuum=find('dust')
- if(selected===6)return ['Tap a machine or belt to remove it. Full refund.']
- if(selected===5)return ['Tap any machine to inspect its inventory.']
- if(selected===4)return ['Dynamo · 4 parts · Tap open floor for +6 power.']
- if(selected===3)return ['Washer · 5 parts · Place between dishes and suds.']
- if(selected===2&&vacuum&&s.links[vacuum]&&!find('wash'))return ['Select Hand to pan or ◆ Intake to add a collector.']
- if(!vacuum&&s.parts<3)return ['Hand · Tap the copper pile '+(3-s.parts)+' more times.','-3,1']
- for(const [kind,k,name] of [['dust','-3,1','copper'],['plate','-1,-2','dishes'],['soap','3,-2','blue suds']]){
-  const a=find(kind)
-  if(!a)return [s.parts<3?'Earn 3 parts from your vacuum or tap scrap with Hand.':'Select ◆ Intake, then tap '+name+' (3 parts).',k]
-  if(kind==='dust'&&!s.links[a])return ['Belt · Drag from the vacuum to the red depot.',hub]
- }
- if(!find('power'))return ['Select ϟ and build a dynamo for 4 parts.']
- if(!find('wash'))return ['Select ◉ and place a washer for 5 parts.']
- for(const t of ['plate','soap','wash'])if(!s.links[find(t)])return ['Belt · Drag from '+labels[t]+' to '+(t==='wash'?'the depot':'the washer')+'.',find(t==='wash'?'hub':'wash')]
- return [s.shipped>=50?'50 shipped · Expand your lines and maximize output.':'Ship 50 clean plates · Research upgrades to speed up.']
+ if(selected!=='hand')return [desc[selected],Object.keys(tiles).find(k=>tiles[k].kind===selected&&!s.machines[k])]
+ if(load>cap)return ['Overload · build a dynamo in Basics (+8 power)']
+ const vac=find('dust')
+ if(!vac)return [s.parts<3?'Tap orange scrap '+(3-s.parts)+' more times':'Select Vacuum and tap orange scrap','-3,1']
+ if(!s.recovered)return ['Drag a belt from the vacuum to the red depot',hub]
+ if(!find('press'))return ['Place a press on your scrap belt · 3 scrap']
+ if(!s.made)return ['Route components from the press to the depot']
+ if(stage(s)<2)return ['Gather scrap by hand for a dynamo']
+ if(!find('power'))return ['Build a dynamo for 4 scrap · tap scrap to collect']
+ if(!find('mix'))return ['Cleaning · supply a mixer with water and soap']
+ if(!find('wash')||!s.shipped)return ['Feed detergent and dirty plates to a washer']
+ if(stage(s)<3)return ['Deliver clean plates to unlock Kitchen']
+ if(!find('cook'))return ['Kitchen · cook produce with water']
+ if(!s.orders)return ['Feed meals and clean plates to a plater']
+ return ['Deliver orders to the depot · '+s.rate+'/min']
 }
-let saved=0
+let saved=0,painted=-1000,focus
 function frame(ms){
  const time=now();advance(s,time)
  if(ms-saved>2000){save();saved=ms}
- const [load,cap]=power(s),[msg,focus]=guidance(load,cap)
- for(const [el,value] of [[night,s.parts+' PARTS'],[clock,'ϟ '+load+'/'+cap],[score,s.shipped+' SHIPPED'],[hint,time<until?notice:msg]]){
-  if(el.textContent!==value)el.textContent=value
+ if(ms-painted>85){
+  painted=ms
+  const [load,cap]=power(s),step=stage(s),[field,total,title]=milestones[step]
+  const [message,arrow]=guidance(load,cap);focus=arrow
+  for(const id of ['parts','components','orders'])text($(id),s[id])
+  text($('grid'),load+'/'+cap);$('grid').style.color=load>cap?'#ffa88b':''
+  text($('goal'),(s.express?'Express dispatch':title+' · '+s[field]+'/'+total)+'   ›')
+  text(crew,room?(ready?'Crew '+online:'Retry'):'Co-op')
+  if($('presence'))text($('presence'),online+' online')
+  if(panel.open)updateProgress()
+  if(inspected)updateInspector()
+  hint.hidden=!!(inspected||proposal)
+  text(hint,time<until?notice:message)
+  for(const b of document.querySelectorAll('#tools button,#slots button')){
+   const p=plans[b.id],locked=p&&p.stage>step
+   b.setAttribute('aria-pressed',String(selected===b.id))
+   if(p){
+    b.setAttribute('data-locked',String(locked))
+    text(b.querySelector('small'),locked?'Locked':price(b.id))
+   }
+  }
  }
- clock.style.color=load>cap?'#ff8b67':''
- view.draw(s,time,drag?.path||[],target,focus)
+ view.draw(s,time,proposal?.path||drag?.path||[],target,inspected||focus)
  requestAnimationFrame(frame)
 }
+window.addEventListener('pagehide',save)
 requestAnimationFrame(frame)

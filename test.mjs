@@ -1,63 +1,158 @@
-import worker from './dist/server/index.js'
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import assert from 'node:assert/strict'
-const db=new DatabaseSync(':memory:')
-db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
-const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}}
-let id,clock=Date.now();Date.now=()=>clock
-const client=()=>{const player=crypto.randomUUID();return async data=>{
-const r=await worker.fetch(new Request('https://game.test/room',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,player,round:0,...data})}),{DB})
-assert.equal(r.status,200);return r.json()}}
-const a=client(),b=client()
-id=(await a({op:'create'})).id
-import {fresh,tiles,apply,advance,power,period,hub} from './rules.js'
+import worker from './dist/server/index.js'
+import {fresh,tiles,apply,advance,power,period,hub,stage,capacity,status,migrate} from './rules.js'
 const gather={op:'gather',k:'-3,1'}
 const build=(k,type)=>({op:'build',k,type})
 const belt=(...path)=>({op:'belt',path})
-assert.equal(Object.keys(tiles).length,169)
-await Promise.all([a(gather),b(gather)])
-assert.equal((await a(gather)).parts,3)
-await b(build('-3,1','dust'))
-assert.ok((await a(belt('-3,1',hub))).error)
-await a(belt('-3,1','-2,1','-1,1',hub))
-clock+=period*110
-let state=await b()
-assert.ok(state.parts>=15)
-for(const m of [build('-1,-2','plate'),build('3,-2','soap'),build('1,-1','wash')])assert.ok(!(await a(m)).error)
-const stopped=await a()
-assert.deepEqual(power(stopped),[5,3])
-clock+=period*15
-assert.equal((await b()).parts,stopped.parts)
-await b(build('2,0','power'))
-for(const m of [belt('-1,-2','0,-2','1,-2','1,-1'),belt('3,-2','2,-2','1,-1'),belt('1,-1','0,0',hub)])assert.ok(!(await b(m)).error)
-clock+=period*140
-state=await a()
-assert.ok(state.shipped>=19)
-assert.deepEqual((await b({op:'tech',i:0})).tech,[0])
-assert.deepEqual((await a({op:'tech',i:1})).tech,[0,1])
-state=await b(belt('-2,1','-2,2'))
-assert.equal(state.links['-2,1'].length,2)
-assert.ok((await a({op:'remove',k:'2,0'})).parts>=state.parts+4)
-console.log('Passed co-op, power, conveyors, research, recycling and shipments')
-const src=readFileSync('scene.js','utf8').replace('new T.WebGLRenderer({canvas,antialias:true})','canvas')
- .replaceAll("from 'three'","from '"+import.meta.resolve('three')+"'")
- .replace("'./rules.js'","'"+import.meta.resolve('./rules.js')+"'")
-const {createView}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
-Object.assign(globalThis,{devicePixelRatio:3,innerWidth:428,innerHeight:926})
-const {Vector3}=await import('three')
-const view=createView({setSize(){},setPixelRatio(n){assert.equal(n,2)},render(scene,camera){
- scene.updateMatrixWorld();camera.updateMatrixWorld()
- for(const [k,v] of Object.entries(tiles)){
-  const p=new Vector3(v.x,0,v.z).project(camera)
-  assert.equal(view.pick((p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2),k)
- }
- for(const mesh of scene.children.filter(m=>m.isInstancedMesh)){
-  assert.ok(mesh.count<=mesh.instanceMatrix.count)
-  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
- }
-}})
-for(const [w,h] of [[428,926],[390,715],[926,428],[1440,900]]){
- globalThis.innerWidth=w;globalThis.innerHeight=h;view.draw(state,clock,[],hub,'-3,1');view.pan(10,30,.8);view.draw(state,clock,[],hub);view.home()
+const doIt=(s,...moves)=>moves.forEach(m=>assert.equal(apply(s,m,s.time),undefined,JSON.stringify(m)))
+const wait=(s,n)=>advance(s,s.time+n*period)
+const start=()=>{
+ const s=fresh()
+ doIt(s,gather,gather,gather,build('-3,1','dust'),belt('-3,1','-2,1','-1,1',hub))
+ wait(s,55)
+ doIt(s,build('-2,1','press'))
+ wait(s,80)
+ return s
 }
-console.log('Projected touch mapping verified with mock renderer')
+function cleaning(){
+ const s=start()
+ doIt(s,build('-2,0','power'),build('-1,-2','plate'),build('3,-2','soap'),build('3,0','water'),build('2,-2','mix'),build('0,-1','wash'),
+  belt('3,0','3,-1','2,-1','2,-2'),belt('3,-2','2,-2'),belt('2,-2','1,-2','0,-1'),belt('-1,-2','-1,-1','0,-1'),belt('0,-1','0,0',hub))
+ wait(s,70)
+ return s
+}
+function dinner(){
+ const s=cleaning()
+ doIt(s,gather,gather,gather,gather,build('-2,2','power'),build('-2,3','veg'),build('2,2','water'),build('0,3','cook'),build('1,1','serve'),
+  belt('-2,3','-1,3','0,3'),belt('2,2','1,3','0,3'),belt('0,3','0,2','1,1'),belt('0,0','1,0','1,1'),belt('1,1',hub))
+ wait(s,110)
+ return s
+}
+test('169 hexes and no early unlocks',()=>{
+ assert.equal(Object.keys(tiles).length,169)
+ const s=fresh()
+ assert.match(apply(s,build('0,0','press'),s.time),/delivery/)
+ assert.match(apply(s,belt('-3,1',hub),s.time),/obstacles/)
+ assert.deepEqual(s.links,{})
+})
+test('scrap, inline press, typed parts and cleaning unlock',()=>{
+ const s=start()
+ assert.equal(stage(s),2);assert.ok(s.made>=12)
+ assert.equal(s.components,s.made)
+})
+test('5 clean plates unlock the kitchen',()=>{
+ const s=cleaning();assert.equal(stage(s),3);assert.ok(s.shipped>=5)
+})
+test('full chain from hand collection through ten orders and split routing',()=>{
+ const s=dinner()
+ assert.equal(stage(s),4)
+ assert.ok(s.orders>=10)
+ doIt(s,belt('0,0',hub));assert.equal(s.links['0,0'].length,2)
+ const {orders,shipped}=s;wait(s,60);assert.ok(s.orders>orders&&s.shipped>shipped)
+})
+test('starvation identifies exact ingredient, bounded queue recovers',()=>{
+ const s=cleaning()
+ doIt(s,{op:'remove',k:'3,-1'});wait(s,100)
+ assert.match(status(s,'2,-2'),/Water/)
+ assert.equal(s.bins['2,-2'].soap,capacity)
+ assert.match(status(s,'3,-2'),/input full/)
+ const n=s.shipped
+ doIt(s,belt('3,0','3,-1','2,-1'));wait(s,70)
+ assert.ok(s.shipped>n)
+})
+test('blocked output cascades upstream, clears without restart',()=>{
+ const s=cleaning()
+ doIt(s,{op:'remove',k:'0,0'});wait(s,100)
+ assert.match(status(s,'0,-1'),/Output full/)
+ assert.equal(s.bins['0,-1'].gel,capacity)
+ assert.ok(s.cargo['1,-2'])
+ const n=s.shipped;doIt(s,belt('0,-1','0,0',hub));wait(s,40);assert.ok(s.shipped>n)
+})
+test('overload stops production, refund restores it',()=>{
+ const s=dinner()
+ doIt(s,{op:'remove',k:'-2,2',expected:'power'})
+ assert.ok(power(s)[0]>power(s)[1])
+ const n=s.orders;wait(s,40);assert.equal(s.orders,n)
+ doIt(s,build('-2,2','power'));wait(s,40);assert.ok(s.orders>n)
+})
+test('wrong inputs stay blocked without destroying cargo',()=>{
+ const s=start()
+ doIt(s,belt('-2,1','-2,0'),build('-2,0','mix'))
+ wait(s,20);assert.match(status(s,'-2,1'),/rejects Components/)
+})
+test('old washer recipes, refunds and saved balances survive migration',()=>{
+ const v3={version:3,parts:12,shipped:22,tech:[1],machines:{[hub]:'hub','0,0':'wash'},bins:{'0,0':{soap:1,plate:1}},links:{'0,0':[hub]}}
+ const s=migrate(v3);wait(s,10);assert.equal(s.shipped,23)
+ doIt(s,{op:'remove',k:'0,0',expected:'wash'})
+ assert.equal(s.parts,17);assert.equal(v3.parts,12);assert.equal(v3.bins['0,0'].soap,1)
+ assert.throws(()=>migrate({version:5}))
+})
+test('split routes never duplicate cargo',()=>{
+ const s=fresh();s.tech=[1];s.cargo['0,0']='part'
+ doIt(s,belt('0,0',hub),belt('0,0','1,0'))
+ wait(s,1);assert.equal(Object.keys(s.cargo).length+s.components,1)
+})
+function server(){
+ const db=new DatabaseSync(':memory:')
+ db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
+ const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}}
+ let id
+ const client=()=>{const player=crypto.randomUUID();return async data=>{
+  const r=await worker.fetch(new Request('https://game.test/room',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,player,...data})}),{DB})
+  assert.equal(r.status,200);const out=await r.json();if(out.id)id=out.id;return out
+ }}
+ return {client,db}
+}
+test('simultaneous purchases cannot double spend shared scrap',async()=>{
+ const {client}=server(),a=client(),b=client()
+ await a({op:'create'});await Promise.all([a(gather),b(gather)]);await a(gather)
+ const results=await Promise.all([a(build('-3,1','dust')),b(build('-4,1','dust'))])
+ assert.equal(results.filter(x=>x.error).length,1)
+ const s=await a();assert.equal(s.parts,0);assert.equal(s.players,2)
+ assert.deepEqual(s.machines,(await b()).machines)
+})
+test('retried commands only debit once, reconnect sees storage',async()=>{
+ const {client}=server(),a=client()
+ await a({op:'create'})
+ const msg={...gather,actionId:crypto.randomUUID()}
+ await a(msg);await a(msg);assert.equal((await client()()).parts,1)
+})
+test('D1 room migration is durable and preserves prior inventory',async()=>{
+ const {client,db}=server(),a=client()
+ await a({op:'create'})
+ db.prepare('UPDATE rooms SET data=?').run(JSON.stringify({...fresh(),version:3,parts:91}))
+ const s=await a();assert.equal(s.parts,91)
+ assert.equal(JSON.parse(db.prepare('SELECT data FROM rooms').get().data).version,4)
+})
+test('rolling order goal unlocks express processing permanently',()=>{
+ const s=dinner()
+ for(let n=0;n<30;n++){
+  s.cargo['-1,2']='order'
+  s.links['-1,2']=[hub]
+  wait(s,1)
+ }
+ assert.ok(s.express)
+ s.links={}
+ wait(s,150)
+ assert.equal(s.rate,0)
+ assert.ok(s.express)
+})
+test('disconnecting and replacing a machine refunds only its original inputs',()=>{
+ const s=start(),before=s.components
+ doIt(s,build('3,0','water'))
+ assert.equal(s.components,before-1)
+ const remove={op:'remove',k:'3,0',expected:'water'}
+ doIt(s,remove)
+ assert.equal(s.components,before)
+ assert.match(apply(s,remove,s.time),/changed/)
+ assert.equal(s.components,before)
+})
+test('an occupied scrap pile can still fund emergency power',()=>{
+ const s=fresh()
+ doIt(s,gather,gather,gather,build('-3,1','dust'))
+ doIt(s,gather,gather,gather,gather,build('-2,0','power'))
+ assert.equal(power(s)[1],11)
+})

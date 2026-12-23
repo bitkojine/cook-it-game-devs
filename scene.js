@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {tiles,hub,period,power} from './rules.js'
+import {tiles,hub,period,power,destination,recipe} from './rules.js'
 const ink=0x20394b,white=0xfff8de,gold=0xffb526,red=0xe85a39,blue=0x297aae,sea=0x008f9d
-const colors={dust:0xe67834,soap:0x23daf1,plate:0xffe6a3,clean:0x90f764,wash:0x3e91ce,power:gold,hub:red}
+const colors={dust:0xe67834,soap:0x23daf1,plate:0xffe6a3,clean:0x90f764,wash:0x3e91ce,power:gold,hub:red,press:0x735ec2,part:0xb786fa,water:0x3886ff,mix:0x42b596,gel:0x27da86,veg:0x8db942,cook:0xe75d30,meal:0xff9a32,serve:0xd94371,order:0xf85ea3}
 export function createView(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true})
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
@@ -32,7 +32,7 @@ export function createView(canvas){
  for(const [k,{x,z,seed,kind,tree}] of Object.entries(tiles)){
   const shade=[0xd4e1d5,0xc0dbd9,0xc7dede,0xd4e7de][seed%4]
   base('hex',0x648999,x,-.69,z,1,1.21,1)
-  base('hex',kind?{dust:0xf2bc82,soap:0x79dadc,plate:0xf4dd9e}[kind]:shade,x,-.105,z,.974,.21,.974)
+  base('hex',kind?{dust:0xf2bc82,soap:0x79dadc,plate:0xf4dd9e,veg:0xacd766,water:0x6ab8ee}[kind]:shade,x,-.105,z,.974,.21,.974)
   if(tree){
    base('disc',0x8eafa5,x+.12,.02,z-.12,.75,.03,.62)
    for(const a of [-.31,.27]){
@@ -66,6 +66,19 @@ export function createView(canvas){
       disc(ink,a,1.18,0,.23,.79,.23)
       for(let j=0;j<3;j++)disc(gold,a,1+j*.2,0,.28,.1,.28)
      }
+    }else if(type==='press'){
+     for(const a of [-.43,.43])box(ink,a,1.22,0,.13,.67,.31)
+     box(gold,0,1.61,0,1.26,.19,.52)
+    }else if(type==='mix'||type==='cook'){
+     disc(ink,0,1.06,0,.58,.36,.58)
+     disc(type==='mix'?0x43f2be:0xff8922,0,1.26,0,.48,.06,.48)
+     for(const a of [-.61,.61])box(white,a,1.15,0,.26,.11,.14)
+    }else if(type==='serve'){
+     disc(white,0,1,0,.64,.14,.64)
+     part('orb',gold,0,1.06,0,.48,.33,.48)
+    }else if(type==='water'){
+     disc(white,0,1.14,0,.26,.59,.26)
+     box(blue,0,1.5,0,.89,.14,.21)
     }else if(type==='wash'){
      disc(white,0,1,0,.52,.21,.52);disc(blue,0,1.12,0,.43,.045,.43)
     }else{
@@ -73,6 +86,11 @@ export function createView(canvas){
      disc(white,0,1.09,0,.37,.11,.37)
     }
    }else if(kind&&!s.links[k]){
+    if(kind==='water'){disc(white,0,.09,0,.73,.16,.73);disc(blue,0,.18,0,.6,.04,.6)}
+    if(kind==='veg')for(let j=-1;j<2;j++){
+     part('orb',0x66ad31,j*.36,.3,j*.21,.34,.32,.34)
+     part('cone',0x21833f,j*.36,.65,j*.21,.2,.4,.21)
+    }
     if(kind==='dust')for(let j=0;j<7;j++){
      const a=Math.sin(j*5)*.51,b=Math.cos(j*3)*.36
      box(j%2?0xa44e25:0xe47b33,a,.15+j*.027,b,.38,.28,.36,j*.7)
@@ -94,7 +112,7 @@ export function createView(canvas){
  }
  let w,h,scale,cx=0,cz=0,zoom=1,cy,last='',px=0,pz=0
  function resize(){
-  w=innerWidth;h=innerHeight;renderer.setSize(w,h,false)
+  w=innerWidth;h=innerHeight;if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false)
   scale=Math.min(w/12.3,h/10.8,62)*zoom;cy=h*.47
   camera.left=cx-w/(2*scale);camera.right=cx+w/(2*scale)
   camera.top=cy/scale-cz*tilt;camera.bottom=camera.top-h/scale;camera.updateProjectionMatrix()
@@ -130,12 +148,15 @@ export function createView(canvas){
    const {x,z}=tiles[k]
    if(type==='hub'){
     for(let i=0;i<3;i++){const f=(t*.67+i/3)%1;p('orb',white,x+.42+f*.42,2+f*1.1,z-.34,.17*f+.07,.16,.16)}
-   }else p('box',running?gold:red,x,1.22,z,.79,.09,.12,running?t*3:0)
+   }else{
+    const r=recipe(s,k),working=running&&(!r||(!s.cargo[k]&&r.needs.every(i=>s.bins[k]?.[i])))
+    p('box',!running?red:working?0x99ff71:gold,x,type==='press'?1.25+.17*Math.sin(working?t*6:0):1.36,z,.69,.1,.15,working&&type!=='press'?t*3:0)
+   }
   }
   for(const [k,item] of Object.entries(s.cargo)){
-   const {x,z}=tiles[k],out=s.links[k],end=tiles[out?.[(s.turn[k]||0)%out?.length]]
-   const f=end&&running&&!s.cargo[out[0]]?phase:0
-   p(item==='dust'?'box':item==='soap'?'orb':'disc',colors[item],x+((end?.x??x)-x)*f,.44,z+((end?.z??z)-z)*f,.31,item==='soap'?.3:.23,.31)
+   const {x,z}=tiles[k],end=tiles[destination(s,k)]
+   const f=end&&running?phase:0
+   p(['dust','part','order'].includes(item)?'box':['soap','veg','water'].includes(item)?'orb':'disc',colors[item],x+((end?.x??x)-x)*f,s.machines[k]?1.7-f*1.25:.44,z+((end?.z??z)-z)*f,.31,item==='soap'?.3:.23,.31)
   }
   for(const k of path){const {x,z}=tiles[k];p('hex',gold,x,.055,z,.82,.08,.82)}
   if(focus&&tiles[focus]){
