@@ -11,36 +11,48 @@ const r=await worker.fetch(new Request('https://game.test/room',{method:'POST',h
 assert.equal(r.status,200);return r.json()}}
 const a=client(),b=client()
 id=(await a({op:'create'})).id
-const line=str=>{let keys=str.split(' ');return {op:'edit',patch:keys.slice(1).map((v,i)=>[keys[i],null,v])}}
-await Promise.all([a(line('-3,0 -2,0 -1,0 0,0')),b(line('2,-3 1,-2 0,-1 0,0'))])
-assert.equal(Object.keys((await b()).links).length,6)
-assert.ok((await a(line('-3,0 -3,1'))).error)
-assert.equal((await b(line('0,0 1,0 1,1 1,2'))).players,2)
-clock+=8400
-assert.equal((await a({op:'boost'})).upgrade,true)
-clock+=8000
-assert.equal((await client()()).n,6)
-await Promise.all([a({op:'next'}),b({op:'next'})])
-assert.equal((await b()).i,1)
-console.log('Passed concurrent builds, conflict handling, upgrades, reconnect and island transition')
-const page=await (await worker.fetch(new Request('https://game.test/'))).text()
-const bundle=await (await worker.fetch(new Request('https://game.test/scene.js'))).text()
-assert.match(bundle,/createView/)
-const script=page.split('<script>')[1].split('</script>')[0]
-new Function(script)
-const {Vector3}=await import('three')
-const viewSource=readFileSync('scene.js','utf8').replace('new T.WebGLRenderer({canvas,antialias:true,alpha:true})','canvas')
-const {createView}=await import('data:text/javascript;base64,'+Buffer.from(viewSource.replace("from 'three'","from '"+import.meta.resolve('three')+"'")).toString('base64'))
-globalThis.devicePixelRatio=3
-const tiles={'0,0':{x:0,y:0},a:{x:1.732,y:0},b:{x:-1.732,y:0},s:{x:.866,y:1.5},p:{x:-.866,y:1.5,tree:true}}
-const draw=createView({setSize(){},setPixelRatio(n){assert.equal(n,2)},render(scene,camera){
- scene.updateMatrixWorld();camera.updateMatrixWorld()
- for(const mesh of scene.children.filter(m=>m.isInstancedMesh)){
-  assert.ok(mesh.count<=mesh.instanceMatrix.count)
-  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+import {shape,fresh,nodes,apply,remaining,decay} from './rules.js'
+let state=fresh()
+const scrub=k=>({op:'scrub',k,head:shape(state,k),round:state.round})
+const link=(k,to)=>({op:'link',k,to,round:state.round})
+await Promise.all([a(scrub(1)),b(scrub(3))])
+assert.equal(Object.keys((await a()).clean).length,2)
+assert.equal((await a(link(1,3))).links[1],undefined)
+await Promise.all([a(link(1,4)),b(link(3,4))])
+await a(scrub(5))
+assert.equal((await a(link(5,4))).links[5],undefined)
+clock+=25000
+assert.equal((await b()).clean[5],undefined)
+assert.ok((await a()).clean[3])
+for(let round=0;round<3;round++){
+ for(const [k,to] of [[1,4],[3,4],[0,1],[2,1],[5,2],[8,5],[6,3],[7,6]]){
+  await a(scrub(k));state=await b(link(k,to))
  }
- const p=new Vector3(.866,0,1.5/.79).project(camera)
- assert.ok(Math.abs(p.x*214-.866*34)<.01&&Math.abs(p.y*463+1.5*34)<.01)
+ assert.ok(state.won);assert.equal(Object.keys(state.links).length,8)
+ state=await a({op:'next',round})
+ assert.equal(state.round,round+1)
+}
+const s=fresh()
+apply(s,{op:'scrub',k:1,head:0,round:0},clock)
+assert.equal(remaining(s,clock),146)
+apply(s,{op:'scrub',k:1,head:2,round:0},clock)
+decay(s,clock+25000);assert.equal(s.clean[1],undefined)
+console.log('Passed co-op, decay, penalties, routing and all three shifts')
+const src=readFileSync('scene.js','utf8').replace('new T.WebGLRenderer({canvas,antialias:true})','canvas')
+ .replaceAll("from 'three'","from '"+import.meta.resolve('three')+"'")
+ .replace("'three/addons/utils/BufferGeometryUtils.js'","'"+import.meta.resolve('three/addons/utils/BufferGeometryUtils.js')+"'")
+ .replace("'./rules.js'","'"+import.meta.resolve('./rules.js')+"'")
+const {createView}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
+Object.assign(globalThis,{devicePixelRatio:3,innerWidth:428,innerHeight:926})
+const view=createView({setSize(){},setPixelRatio(n){assert.equal(n,2)},shadowMap:{},render(scene,camera){
+ scene.updateMatrixWorld();camera.updateMatrixWorld()
+ for(const k of nodes){
+  const spot=scene.children.find(m=>m.isGroup&&Math.abs(m.position.y-.04)<.001&&m.position.x===(k%3-1)*3.1&&m.position.z===(Math.floor(k/3)-1)*3.1+.68)
+  const p=spot.position.clone();p.y+=.43;p.project(camera)
+  assert.equal(view.pick((p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2).k,k)
+ }
 }})
-draw({tiles,A:'a',B:'b',H:'0,0',S:'s',state:{links:{a:'0,0'}},items:[{i:2,path:['a','0,0'],u:.6}],t:2,w:428,h:926,R:34,ms:2000,target:'a'})
-console.log('Passed 3D geometry and projection at 428 × 926 with a mock renderer')
+for(const [w,h] of [[428,926],[390,715],[926,428],[1440,900]]){
+ globalThis.innerWidth=w;globalThis.innerHeight=h;view.draw(state,2,null,0)
+}
+console.log('Passed projected touch targets in four viewport sizes using a mock renderer')

@@ -1,135 +1,199 @@
 import * as T from 'three'
-
-// Orthographic projection keeps picking aligned with the axial grid.
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {nodes,shape} from './rules.js'
+const teal=0x327367,cream=0xe6d6a2,black=0x111912,red=0xb73824
+const pos=k=>[(k%3-1)*3.1,(Math.floor(k/3)-1)*3.1+.68]
+const colors=[0xff654b,0xffcf78,0x83eeee,0xff654b,0xffcf78,0x83eeee]
 export function createView(canvas){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
- const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
- const tilt=.79, depth=1/tilt
- camera.position.set(0,30*tilt,30*Math.sqrt(1-tilt*tilt))
- camera.lookAt(0,0,0)
- const sun=new T.DirectionalLight(0xffefd7,2.1)
- sun.position.set(-5,9,4)
- scene.add(sun,new T.HemisphereLight(0xe4f6ff,0x6795df,1.85))
- const shapes={
-  box:new T.BoxGeometry(),hex:new T.CylinderGeometry(1,1,1,6),
-  cone:new T.ConeGeometry(1,1,7),gem:new T.OctahedronGeometry(),
-  disk:new T.CylinderGeometry(1,1,1,16),flake:new T.IcosahedronGeometry(1)
+ const renderer=new T.WebGLRenderer({canvas,antialias:true})
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.shadowMap.autoUpdate=false
+ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,80)
+ scene.background=new T.Color(0x0b0c09)
+ cam.position.set(0,23,20);cam.lookAt(0,0,0)
+ const key=new T.DirectionalLight(0xffe6a2,2.1)
+ key.position.set(-5,12,-4);key.castShadow=true
+ Object.assign(key.shadow.camera,{left:-10,right:10,top:11,bottom:-11,near:1,far:32})
+ key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0006;key.shadow.normalBias=.026
+ const sick=new T.PointLight(0xff3514,36,11),tube=new T.PointLight(0x92ffdf,36,11)
+ sick.position.set(3,3,-2);tube.position.set(-3,4,0)
+ scene.add(key,sick,tube,new T.HemisphereLight(0xd0ece1,0x654e50,1.15))
+ const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,24,16),disk=new T.CylinderGeometry(1,1,1,32)
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
+ const parts=[]
+ function fixed(geom,color,x,y,z,w,h,d,r=0){
+  const g=geom.index?geom.toNonIndexed():geom.clone()
+  g.scale(w,h,d);g.rotateY(r);g.translate(x,y,z)
+  const rgb=new T.Color(color),arr=new Float32Array(g.attributes.position.count*3)
+  for(let i=0;i<arr.length;i+=3)rgb.toArray(arr,i)
+  g.setAttribute('color',new T.BufferAttribute(arr,3));parts.push(g)
  }
- const matte=new T.MeshStandardMaterial({roughness:.82,flatShading:true})
- const bright=new T.MeshBasicMaterial()
- const transform=new T.Object3D(),color=new T.Color()
- function batch(){
-  const pools=new Map()
-  function place(shape,tint,x,y,z,w,h,d,rx=0,ry=0,rz=0,glow=false){
-   const key=shape+glow
-   if(!pools.has(key)){
-    const mesh=new T.InstancedMesh(shapes[shape],glow?bright:matte,768)
-    mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);pools.set(key,mesh)
+ const b=(...a)=>fixed(box,...a),c=(...a)=>fixed(disk,...a)
+ function mesh(parent,g,color,x,y,z,w,h,d,lit=false){
+  const m=new T.Mesh(g,lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.37}))
+  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m
+ }
+ // Checkerboard porcelain, deep grout and a cutaway wall.
+ b(black,0,-.46,.3,10.94,.8,11)
+ for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+  b((i+j)%2?0x36554b:0x9e9c72,i,-.064,j+.3,.977,.12,.977)
+  for(let q=0;q<2;q++)b(q?0x647065:0x7d8467,i,q+.45,-5.18,.97,.965,.35)
+ }
+ b(0x1e332d,0,2.2,-5.45,11,4.6,.5)
+ for(let i=-26;i<=26;i++)b(i%2?0x4f5541:0x717052,i*.205,3.15,-5.13,.205,2.3,.09)
+ for(const i of [-1,1]){
+  b(teal,5.46*i,.47,.3,.2,1.1,11)
+  b(cream,5.46*i,1.04,.3,.23,.06,11)
+  b(black,5.46*i,2.12,-4.18,.26,4.3,2.2)
+ }
+ b(red,0,-.3,5.81,10.9,.12,.04)
+ // Range, sink, brass fittings and freezer.
+ for(const x of [-3.9,-2.36,-.82,.72,2.26]){
+  b(teal,x,.8,-4.09,1.49,1.6,1.74)
+  b(0x194336,x,.72,-3.22,1.4,1.28,.06)
+  b(teal,x,.72,-3.17,1.27,1.17,.06)
+  b(cream,x,1.13,-3.1,.64,.065,.09)
+ }
+ b(cream,-.85,1.68,-4.09,7.88,.18,1.94)
+ for(const x of [-4.16,-3.28])for(const z of [-4.48,-3.64]){
+  c(black,x,1.8,z,.38,.07,.38);c(red,x,1.85,z,.26,.04,.26);c(black,x,1.89,z,.19,.04,.19)
+ }
+ b(black,-1.05,1.8,-4.02,2.28,.05,1.26);b(0x51938a,-1.05,1.84,-4.02,2,.04,1)
+ b(cream,-1,2.17,-4.76,.12,.9,.13);b(cream,-1,2.59,-4.5,.12,.12,.65)
+ for(let i=0;i<7;i++)c(i%2?cream:0xadb89a,1.25,1.82+i*.08,-4,.59,.074,.59)
+ b(0x8eaa8b,4.1,1.88,-4,2.03,3.76,2.05)
+ for(const y of [1.19,3.06]){
+  b(cream,4.1,y,-2.92,1.98,y>2?1.26:2.33,.16)
+  b(black,3.38,y,-2.78,.09,.75,.13)
+ }
+ b(red,4.4,2.99,-2.8,.4,.32,.05,.1)
+ b(black,0,3.4,-5,4.64,2.23,.26)
+ b(0x701626,0,3.43,-4.83,4.38,1.99,.1)
+ const eye=new T.Group();scene.add(eye);eye.position.set(0,3.5,-4.58);eye.rotation.x=-.57
+ mesh(eye,ball,0xffd5a4,0,0,0,1.94,.87,.57)
+ const iris=new T.Group();eye.add(iris)
+ mesh(iris,ball,0xd54718,0,0,.49,.62,.68,.2)
+ mesh(iris,ball,0x100b08,0,0,.64,.29,.56,.14)
+ mesh(iris,ball,0xfffce4,-.14,.28,.8,.087,.085,.064,true)
+ for(let i=0;i<24;i++){
+  const a=i*Math.PI/12
+  const vein=mesh(iris,box,0x64180e,.48*Math.cos(a),.52*Math.sin(a),.61,.17,.025,.02)
+  vein.rotation.z=a
+ }
+ for(const x of [-4.42,-3.5])b(0x253126,x,3.27,-4.69,.86,1.95,.81)
+ mesh(scene,box,0xbfffd8,-3.85,2.24,-4.32,2.19,.1,.16,true)
+ const room=new T.Mesh(mergeGeometries(parts),mat)
+ room.receiveShadow=room.castShadow=true;scene.add(room);renderer.shadowMap.needsUpdate=true
+ const drain=new T.Group();scene.add(drain);drain.position.z=.68
+ for(const [r,y,col] of [[1.14,.08,black],[1,.16,0xab9d67],[.86,.24,black]])mesh(drain,disk,col,0,y,0,r,.12,r)
+ for(let i=-2;i<=2;i++)mesh(drain,box,0xd3ff50,i*.28,.32,0,.09,.05,1.4-.12*i*i,true)
+ const spots=[],belts=[]
+ const spores=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.37}),88)
+ const transfer=new T.InstancedMesh(new T.IcosahedronGeometry(.21,0),new T.MeshStandardMaterial(),8)
+ scene.add(spores,transfer)
+ const transform=new T.Object3D(),tint=new T.Color()
+ spores.frustumCulled=transfer.frustumCulled=false
+ for(const k of nodes){
+  const [x,z]=pos(k),group=new T.Group();scene.add(group);group.position.set(x,.04,z)
+  const dirt=new T.Group();group.add(dirt)
+  const plate=mesh(dirt,disk,cream,0,.11,0,1.09,.17,1.09)
+  const rim=mesh(dirt,new T.TorusGeometry(.96,.074,8,36),0xf2eed9,0,.21,0,1,1,1);rim.rotation.x=Math.PI/2
+  const pad=mesh(group,disk,0x141812,0,.34,0,.68,.1,.68)
+  const glyph=mesh(group,box,cream,0,.43,0,.42,.42,.42,true)
+  glyph.rotation.x=-Math.PI/2
+  const belt=new T.Group();scene.add(belt);belt.position.set(x,.15,z)
+  mesh(belt,box,black,1.55,0,0,3.1,.13,.61)
+  for(const sign of [-1,1])mesh(belt,box,0xb4a584,1.55,.09,sign*.29,3.1,.07,.055)
+  const arrows=Array.from({length:5},()=>mesh(belt,new T.ConeGeometry(.19,.28,3),0xdfff56,0,.16,0,1,1,1,true))
+  arrows.forEach(a=>a.rotation.z=-Math.PI/2)
+  spots[k]={group,plate,rim,dirt,glyph,pad};belts[k]={belt,arrows}
+ }
+ const glyphs=[4,48,3,12,4,10].map((n,i)=>{
+  const s=new T.Shape()
+  for(let j=0;j<n;j++){
+   let a=Math.PI/2+j*2*Math.PI/n+(i===4?Math.PI/4:0),r=i===5&&j%2?.46:1
+   let x=Math.cos(a)*r,y=Math.sin(a)*r
+   if(i===3)[x,y]=[[-1,.32],[-.32,.32],[-.32,1],[.32,1],[.32,.32],[1,.32],[1,-.32],[.32,-.32],[.32,-1],[-.32,-1],[-.32,-.32],[-1,-.32]][j]
+   j?s.lineTo(x,y):s.moveTo(x,y)
+  }
+  return new T.ShapeGeometry(s)
+ })
+ const brush=new T.Group();scene.add(brush)
+ const head=mesh(brush,box,0xdfff50,0,.5,0,1,.23,.44)
+ mesh(brush,box,cream,.46,1.3,0,.12,1.8,.12).rotation.z=-.49
+ const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xeaff46}));scene.add(line)
+ let w,h,scale,cy
+ function resize(){
+  w=innerWidth;h=innerHeight;renderer.setSize(w,h,false)
+  const wide=h<=650
+  scale=Math.max(1,Math.min(w/(wide?22:11.85),(h-(wide?8:344))/11.85,83))
+  cy=wide?h*.59:(h-106)/2+scale*1.14
+  cam.left=-w/2/scale;cam.right=-cam.left;cam.top=cy/scale;cam.bottom=(cy-h)/scale;cam.updateProjectionMatrix()
+ }
+ resize()
+ function pick(x,y){
+  let k=-1,best=1.44
+  const a=(x-w/2)/scale,b=((y-cy)/scale+.25)/.755
+  for(let i=0;i<9;i++){const [u,v]=pos(i),d=Math.hypot(u-a,v-b);if(d<best){best=d;k=i}}
+  return {k,x:a,z:b}
+ }
+ function draw(s,t,drag,selected){
+  if(w!==innerWidth||h!==innerHeight)resize()
+  iris.position.x=drag?drag.x*.14:.62*Math.sin(t*.92)
+  eye.scale.y=.98-.91*Math.pow(Math.max(Math.cos(t*1.41),0),150)
+  tube.intensity=36+2*Math.sin(t*7)+4*Math.cos(t*2)
+  sick.intensity=36+Math.sin(t*2)*9+s.round%3*12
+  drain.rotation.y=t*.66
+  brush.visible=!!drag&&!drag.link;line.visible=!!drag&&drag.link
+  if(drag){
+   brush.position.set(drag.x,.2,drag.z);head.scale.z=selected%3===0?.44:.89
+   const [x,z]=pos(drag.from),p=line.geometry.attributes.position
+   p.setXYZ(0,x,.56,z);p.setXYZ(1,drag.x,.56,drag.z);p.needsUpdate=true;line.frustumCulled=false
+  }
+  spores.count=transfer.count=0
+  for(const k of nodes){
+   const {plate,rim,dirt,glyph,pad}=spots[k],i=shape(s,k),kind=i%3,clean=!!s.clean[k]
+   const {belt,arrows}=belts[k],to=s.links[k]
+   dirt.visible=!clean;plate.visible=rim.visible=kind===1
+   dirt.scale.setScalar(drag?.from===k&&!clean?1-.6*drag.work:1)
+   if(!clean)for(let j=0;j<11;j++){
+    const [x,z]=pos(k),a=j*2.4,r=Math.sqrt(j)*.32*dirt.scale.x
+    const size=(kind===0?.45:kind===1?.26:.15)*dirt.scale.x
+    transform.position.set(x+Math.cos(a)*r,kind===1?.28:kind===0?.065:.16,z+Math.sin(a)*r)
+    transform.scale.set(size,size*(kind===0?.12:.64),size)
+    transform.updateMatrix()
+    spores.setMatrixAt(spores.count,transform.matrix)
+    spores.setColorAt(spores.count++,tint.setHex([0x821f13,0x8b470e,0x2a6670][kind]))
    }
-   const mesh=pools.get(key)
-   transform.position.set(x,y,z);transform.scale.set(w,h,d)
-   transform.rotation.set(rx,ry,rz,'YXZ');transform.updateMatrix()
-   mesh.setMatrixAt(mesh.count,transform.matrix)
-   mesh.setColorAt(mesh.count++,color.set(tint))
-  }
-  return {place,reset(){for(const mesh of pools.values())mesh.count=0},
-   finish(){for(const mesh of pools.values()){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true}}}
- }
- const land=batch(),motion=batch()
- const snow=0xf2fbff,gold=0xffb526,red=0xe52e42,bark=0x8e452a
- function island(tiles,A,B,H,S){
-  land.reset()
-  for(const [key,v] of Object.entries(tiles)){
-   const x=v.x,z=v.y*depth
-   const part=(type,col,a,b,c,...size)=>land.place(type,col,x+a,b,z+c,...size)
-   const box=(...args)=>part('box',...args)
-   part('hex',0x398ac0,0,-.46,0,.998,.66,depth*.998)
-   part('hex',0x90d4f1,0,-.22,0,.997,.32,depth*.997)
-   part('hex',[0xd3eafd,0xc0e2fa,0xdff4ff][Math.abs(v.q+2*v.r)%3],0,-.075,0,.975,.15,depth*.975)
-   if(!v.tree&&![A,B,H,S].includes(key))continue
-   part('disk',0x86b6d6,.08,.008,.1,.76,.014,.61)
-   if(v.tree){
-    for(const [a,c,k] of [[-.23,-.1,1],[.36,.32,.61]]){
-     box(bark,a,.25,c,.18,.5,.18)
-     for(let i=0;i<3;i++){
-      const r=(.57-.105*i)*k,y=(.68+i*.46)*k
-      part('cone',0x09655f,a,y,c,r,.95*k,r)
-      part('cone',snow,a,y+.14*k,c,r*.82,.82*k,r*.82)
-     }
+   glyph.geometry=clean?glyphs[1]:glyphs[i]
+   glyph.material.color.setHex(clean?0xdfff50:colors[i])
+   glyph.scale.setScalar(clean?.2:(selected===i?.5+.055*Math.sin(t*6):.4))
+   pad.material.color.setHex(selected===i&&!clean?0x402420:black)
+   belt.visible=to!=null
+   if(belt.visible){
+    const [x,z]=pos(k),[u,v]=pos(to)
+    // Each connected machine sends waste along its entire path to the drain.
+    let origin=k,phase=(t*.74+k*.47)%9
+    while(phase>=1&&origin!==4){origin=s.links[origin];phase--}
+    if(origin!==4){
+     const [a,b]=pos(origin),[e,f]=pos(s.links[origin])
+     transform.position.set(a+(e-a)*phase,.56,b+(f-b)*phase)
+     transform.scale.setScalar(1);transform.rotation.set(t,t*2,0);transform.updateMatrix()
+     transfer.setMatrixAt(transfer.count,transform.matrix)
+     transfer.setColorAt(transfer.count++,tint.setHex(colors[i]))
+     transform.rotation.set(0,0,0)
     }
-   }else if(key===H){
-    box(0x9b4432,0,.46,0,1.24,.92,1.05)
-    box(0x522837,0,.37,.54,.32,.74,.05)
-    for(const side of [-1,1]){
-     box(0xffdb65,side*.415,.54,.55,.265,.32,.04,0,0,0,true)
-     box(bark,side*.415,.54,.58,.035,.32,.02)
-     box(red,side*.39,1.14,0,.99,.22,1.45,0,0,-side*.61)
-     box(snow,side*.39,1.26,-.12,1,.1,1.14,0,0,-side*.61)
-    }
-    box(bark,.44,1.43,-.23,.25,.71,.26)
-    box(snow,.44,1.82,-.23,.31,.09,.32)
-   }else if(key===A){
-    for(let i=0;i<3;i++)for(let j=0;j<3-i;j++){
-     let a=(j-1+i*.5)*.49,b=.25+i*.42
-     part('disk',bark,a,b,0,.25,1.12,.25,Math.PI/2)
-     part('disk',0xffb656,a,b,.57,.204,.04,.204,Math.PI/2)
-     part('disk',0xb56831,a,b,.6,.095,.03,.095,Math.PI/2)
-    }
-   }else if(key===B){
-    for(let i=-1;i<=1;i++)part('gem',i?0x00b8ed:0x427aff,i*.42,.63,i*.14,.38,i?.76:1.16,.43,0,.3,-i*.38)
-   }else{
-    for(const side of [-1,1]){
-     box(gold,0,.13,side*.37,1.65,.1,.1)
-     box(gold,.79,.24,side*.37,.36,.1,.1,0,0,.77)
-     box(red,-.06,.47,side*.39,1.36,.44,.12)
-     box(gold,-.06,.72,side*.39,1.4,.08,.14)
-    }
-    box(red,-.68,.7,0,.16,.88,.92)
-    box(red,0,.29,0,1.32,.19,.85)
-    for(const i of [-1,1]){
-     box(i<0?0x19956c:0xed4e39,.27*i,.75,0,.48,.54,.58)
-     box(gold,.27*i,.76,0,.11,.58,.6)
-    }
+    belt.rotation.y=-Math.atan2(v-z,u-x)
+    arrows.forEach((m,j)=>m.position.x=((t*2+j)%5)*.62)
    }
   }
-  land.finish()
+  for(const pool of [spores,transfer]){
+   pool.instanceMatrix.needsUpdate=true
+   if(pool.instanceColor)pool.instanceColor.needsUpdate=true
+  }
+  renderer.render(scene,cam)
  }
- let board,width,height
- const flakes=Array.from({length:135},()=>[Math.random()*40-20,Math.random()*40-20,Math.random()*.025+.015])
- return function draw({tiles,A,B,H,S,state,items,t,w,h,R,ms,target,drag}){
-  if(width!==w||height!==h){
-   width=w;height=h;renderer.setPixelRatio(Math.min(2,devicePixelRatio))
-   renderer.setSize(w,h,false)
-   camera.left=-w/(2*R);camera.right=-camera.left;camera.top=h/(2*R);camera.bottom=-camera.top
-   camera.updateProjectionMatrix()
-  }
-  if(board!==tiles){island(tiles,A,B,H,S);board=tiles}
-  motion.reset()
-  const put=motion.place
-  for(const [k,j] of Object.entries(state.links)){
-   const a=tiles[k],b=tiles[j],dx=b.x-a.x,dz=(b.y-a.y)*depth
-   const len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
-   const belt=(u,off,y,col,l,d,rot=0)=>put('box',col,a.x+dx*u-dz*off/len,y,a.y*depth+dz*u+dx*off/len,l,.065,d,0,angle+rot)
-   belt(.5,0,.062,0x21334e,len+.06,.54)
-   for(let i=0;i<3;i++)for(const side of [-1,1])belt(((i+t*1.6)%3)/3,side*.079,.124,gold,.225,.074,side*.62)
-  }
-  for(const {path,i,u} of items){
-   const n=Math.floor(u),a=tiles[path[n]],b=tiles[path[n+1]]
-   if(!b)continue
-   const x=a.x+(b.x-a.x)*(u-n),z=(a.y+(b.y-a.y)*(u-n))*depth
-   put(i===1?'gem':'box',[0xce722e,0x00dcff,red][i],x,.39,z,.43,.42,.43,0,i===1?t:0)
-   if(i===2){put('box',gold,x,.39,z,.1,.45,.45);put('box',gold,x,.39,z,.45,.45,.1)}
-  }
-  if(target){
-   const a=tiles[target]
-   put('cone',gold,a.x,2.69+.12*Math.sin(ms*.006),a.y*depth,.31,.47,.31,Math.PI,0,0,true)
-  }
-  if(drag?.k){const v=tiles[drag.k];put('hex',gold,v.x,.029,v.y*depth,.96,.04,.96*depth)}
-  for(let i=0;i<5;i++){
-   const u=(ms/2200+i/5)%1,r=.07+.14*u
-   put('flake',0xe8f5ff,tiles[H].x+.44+u*.48,1.95+u*1.25,tiles[H].y*depth-.23,r,r,r)
-  }
-  for(const [x,z,r] of flakes)put('flake',snow,x+Math.sin(ms*.0006+x),4,(z+20+ms*.001)%40-20,r,r,r,0,0,0,true)
-  motion.finish();renderer.render(scene,camera)
- }
+ return {draw,pick}
 }

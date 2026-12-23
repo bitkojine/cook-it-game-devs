@@ -1,1 +1,1 @@
-{"name":"cook-it-game-devs","private":true,"type":"module","license":"MIT","scripts":{"build":"node build.mjs","test":"node build.mjs && node test.mjs","start":"node dev.mjs"},"dependencies":{"esbuild":"^0.25.12","three":"^0.180.0"}}
+{"name":"cook-it-game-devs","private":true,"type":"module","license":"MIT","scripts":{"build":"node build.mjs","test":"node build.mjs && node test.mjs","start":"node dev.mjs","dev":"node dev.mjs"},"dependencies":{"esbuild":"^0.25.12","three":"^0.180.0"}}
