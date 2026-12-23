@@ -11,48 +11,53 @@ const r=await worker.fetch(new Request('https://game.test/room',{method:'POST',h
 assert.equal(r.status,200);return r.json()}}
 const a=client(),b=client()
 id=(await a({op:'create'})).id
-import {shape,fresh,nodes,apply,remaining,decay} from './rules.js'
-let state=fresh()
-const scrub=k=>({op:'scrub',k,head:shape(state,k),round:state.round})
-const link=(k,to)=>({op:'link',k,to,round:state.round})
-await Promise.all([a(scrub(1)),b(scrub(3))])
-assert.equal(Object.keys((await a()).clean).length,2)
-assert.equal((await a(link(1,3))).links[1],undefined)
-await Promise.all([a(link(1,4)),b(link(3,4))])
-await a(scrub(5))
-assert.equal((await a(link(5,4))).links[5],undefined)
-clock+=25000
-assert.equal((await b()).clean[5],undefined)
-assert.ok((await a()).clean[3])
-for(let round=0;round<3;round++){
- for(const [k,to] of [[1,4],[3,4],[0,1],[2,1],[5,2],[8,5],[6,3],[7,6]]){
-  await a(scrub(k));state=await b(link(k,to))
- }
- assert.ok(state.won);assert.equal(Object.keys(state.links).length,8)
- state=await a({op:'next',round})
- assert.equal(state.round,round+1)
-}
-const s=fresh()
-apply(s,{op:'scrub',k:1,head:0,round:0},clock)
-assert.equal(remaining(s,clock),146)
-apply(s,{op:'scrub',k:1,head:2,round:0},clock)
-decay(s,clock+25000);assert.equal(s.clean[1],undefined)
-console.log('Passed co-op, decay, penalties, routing and all three shifts')
+import {fresh,tiles,apply,advance,power,period,hub} from './rules.js'
+const gather={op:'gather',k:'-3,1'}
+const build=(k,type)=>({op:'build',k,type})
+const belt=(...path)=>({op:'belt',path})
+assert.equal(Object.keys(tiles).length,169)
+await Promise.all([a(gather),b(gather)])
+assert.equal((await a(gather)).parts,3)
+await b(build('-3,1','dust'))
+assert.ok((await a(belt('-3,1',hub))).error)
+await a(belt('-3,1','-2,1','-1,1',hub))
+clock+=period*110
+let state=await b()
+assert.ok(state.parts>=15)
+for(const m of [build('-1,-2','plate'),build('3,-2','soap'),build('1,-1','wash')])assert.ok(!(await a(m)).error)
+const stopped=await a()
+assert.deepEqual(power(stopped),[5,3])
+clock+=period*15
+assert.equal((await b()).parts,stopped.parts)
+await b(build('2,0','power'))
+for(const m of [belt('-1,-2','0,-2','1,-2','1,-1'),belt('3,-2','2,-2','1,-1'),belt('1,-1','0,0',hub)])assert.ok(!(await b(m)).error)
+clock+=period*140
+state=await a()
+assert.ok(state.shipped>=19)
+assert.deepEqual((await b({op:'tech',i:0})).tech,[0])
+assert.deepEqual((await a({op:'tech',i:1})).tech,[0,1])
+state=await b(belt('-2,1','-2,2'))
+assert.equal(state.links['-2,1'].length,2)
+assert.ok((await a({op:'remove',k:'2,0'})).parts>=state.parts+4)
+console.log('Passed co-op, power, conveyors, research, recycling and shipments')
 const src=readFileSync('scene.js','utf8').replace('new T.WebGLRenderer({canvas,antialias:true})','canvas')
  .replaceAll("from 'three'","from '"+import.meta.resolve('three')+"'")
- .replace("'three/addons/utils/BufferGeometryUtils.js'","'"+import.meta.resolve('three/addons/utils/BufferGeometryUtils.js')+"'")
  .replace("'./rules.js'","'"+import.meta.resolve('./rules.js')+"'")
 const {createView}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
 Object.assign(globalThis,{devicePixelRatio:3,innerWidth:428,innerHeight:926})
-const view=createView({setSize(){},setPixelRatio(n){assert.equal(n,2)},shadowMap:{},render(scene,camera){
+const {Vector3}=await import('three')
+const view=createView({setSize(){},setPixelRatio(n){assert.equal(n,2)},render(scene,camera){
  scene.updateMatrixWorld();camera.updateMatrixWorld()
- for(const k of nodes){
-  const spot=scene.children.find(m=>m.isGroup&&Math.abs(m.position.y-.04)<.001&&m.position.x===(k%3-1)*3.1&&m.position.z===(Math.floor(k/3)-1)*3.1+.68)
-  const p=spot.position.clone();p.y+=.43;p.project(camera)
-  assert.equal(view.pick((p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2).k,k)
+ for(const [k,v] of Object.entries(tiles)){
+  const p=new Vector3(v.x,0,v.z).project(camera)
+  assert.equal(view.pick((p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2),k)
+ }
+ for(const mesh of scene.children.filter(m=>m.isInstancedMesh)){
+  assert.ok(mesh.count<=mesh.instanceMatrix.count)
+  assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
  }
 }})
 for(const [w,h] of [[428,926],[390,715],[926,428],[1440,900]]){
- globalThis.innerWidth=w;globalThis.innerHeight=h;view.draw(state,2,null,0)
+ globalThis.innerWidth=w;globalThis.innerHeight=h;view.draw(state,clock,[],hub,'-3,1');view.pan(10,30,.8);view.draw(state,clock,[],hub);view.home()
 }
-console.log('Passed projected touch targets in four viewport sizes using a mock renderer')
+console.log('Projected touch mapping verified with mock renderer')

@@ -1,16 +1,20 @@
 # cook it game devs
 
-[Enter the house](https://frostline-hex-729.crumb2468.chatgpt.site)
+[Play Kitchen Works](https://frostline-hex-729.crumb2468.chatgpt.site)
 
-A timed housekeeping and automation game in a sunlit seaside kitchen. The clock starts on your first scrub.
+An independent, touch-first factory game. Build a dishwashing industry across 169 hexes. There is no timer. Your first delivery goal is 50 clean plates, and your factory keeps running afterward.
 
-1. Choose a matching shape on the dial. Mop red stains, wash gold dishes and vacuum blue dust. Rub back and forth across a mark to clean it. Wrong tools cost four seconds.
-2. Drag a clean green socket into the central drain or a connected neighbor. Belts run horizontally or vertically. The drain takes only two direct lines.
-3. Extend the network to all eight stations. Unconnected stations need another pass after 24, 15 or 9 seconds depending on the shift. Wired stations send waste to the drain automatically.
+## Your first line
 
-Three shifts repeat with 150, 110 and 85 seconds on the clock. Time continues in menus and while the page is closed.
+1. Select Hand and tap the highlighted copper pile three times for parts.
+2. Select ◆ Intake and tap the pile to build a vacuum. The dial selects Belt automatically. Drag from the vacuum to the red depot. Each delivered scrap funds more machines.
+3. Build intakes on the dishes and blue suds. Each costs three parts. Place a dynamo (four parts) and washer (five parts) on clear tiles.
+4. Drag separate belts from the dish rack and mop into the washer. Route the clean plates to the depot. A full input stops its belt. Excess power demand halts the grid.
+5. Spend shipment points on faster extraction, branching outputs and steam washing. With Flow Control, start another belt from an existing line to divide its output.
 
-Choose **Co-op → Create room → Share link** to invite up to seven other players. Anyone with the room link can play and advance shifts. Housekeeping rooms use fresh links. Previous factory room data stays separate. Solo shifts are stored in the browser independently of the earlier factory save.
+Drag with Hand to pan. Pinch or scroll to zoom. Two fingers can pan while building. Use the dial’s question mark to inspect a tile. Remove recovers machine parts and disconnects the selected tile.
+
+Co-op supports eight builders. Anyone with a room link can edit that factory. This version uses separate saves and new room links. Simulation catch-up is capped at 240 ticks per update.
 
 ## Development
 
@@ -24,9 +28,9 @@ npm start
 
 Open http://localhost:8787 and paste a room link into another tab for co-op. Development rooms use in-memory SQLite. Restart after editing.
 
-- `scene.js` builds the Three.js kitchen and projects touches onto the floor.
-- `client.js` handles input, audio, local saves and optimistic multiplayer actions.
-- `rules.js` defines shared game rules. `worker.js` validates room actions against Cloudflare D1.
+- `scene.js` renders the factory using Three.js instancing.
+- `client.js` handles touch input, the build dial, saves and room synchronization.
+- `rules.js` defines production, power, research and inventory rules used by both client and server.
 - `npm run build` bundles the site into `dist/server/index.js`. For self-hosting, apply the SQL in `drizzle/` to a D1 database and bind it as `DB`.
 
 Released under the [MIT license](LICENSE). See [Three.js license](THREE-LICENSE).

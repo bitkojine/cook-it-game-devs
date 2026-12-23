@@ -1,197 +1,154 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {nodes,shape} from './rules.js'
-const teal=0x327367,cream=0xe6d6a2,black=0x111912,red=0xb73824
-const pos=k=>[(k%3-1)*3.1,(Math.floor(k/3)-1)*3.1+.68]
-const colors=[0xff654b,0xffcf78,0x83eeee,0xff654b,0xffcf78,0x83eeee]
+import {tiles,hub,period,power} from './rules.js'
+const ink=0x20394b,white=0xfff8de,gold=0xffb526,red=0xe85a39,blue=0x297aae,sea=0x008f9d
+const colors={dust:0xe67834,soap:0x23daf1,plate:0xffe6a3,clean:0x90f764,wash:0x3e91ce,power:gold,hub:red}
 export function createView(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true})
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
- renderer.shadowMap.enabled=true
- renderer.shadowMap.type=T.PCFSoftShadowMap
- renderer.shadowMap.autoUpdate=false
- const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,80)
- scene.background=new T.Color(0x193449)
- cam.position.set(0,23,20);cam.lookAt(0,0,0)
- const key=new T.DirectionalLight(0xffe6a2,2.1)
- key.position.set(-5,12,-4);key.castShadow=true
- Object.assign(key.shadow.camera,{left:-10,right:10,top:11,bottom:-11,near:1,far:32})
- key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0006;key.shadow.normalBias=.026
- const sunlight=new T.PointLight(0xffde9d,26,11),tube=new T.PointLight(0xc3ebff,24,11)
- sunlight.position.set(3,3,-2);tube.position.set(-3,4,0)
- scene.add(key,sunlight,tube,new T.HemisphereLight(0xfff8ec,0x94bbdf,1.65))
- const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,24,16),disk=new T.CylinderGeometry(1,1,1,32)
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
- const parts=[]
- function fixed(geom,color,x,y,z,w,h,d,r=0){
-  const g=geom.index?geom.toNonIndexed():geom.clone()
-  g.scale(w,h,d);g.rotateY(r);g.translate(x,y,z)
-  const rgb=new T.Color(color),arr=new Float32Array(g.attributes.position.count*3)
-  for(let i=0;i<arr.length;i+=3)rgb.toArray(arr,i)
-  g.setAttribute('color',new T.BufferAttribute(arr,3));parts.push(g)
- }
- const b=(...a)=>fixed(box,...a),c=(...a)=>fixed(disk,...a)
- function mesh(parent,g,color,x,y,z,w,h,d,lit=false){
-  const m=new T.Mesh(g,lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.37}))
-  m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m
- }
- // Checkerboard porcelain, deep grout and a cutaway wall.
- b(black,0,-.46,.3,10.94,.8,11)
- for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
-  b((i+j)%2?0x578590:0xe6d6aa,i,-.064,j+.3,.977,.12,.977)
-  for(let q=0;q<2;q++)b(q?0x647065:0x7d8467,i,q+.45,-5.18,.97,.965,.35)
- }
- b(0x1e332d,0,2.2,-5.45,11,4.6,.5)
- for(let i=-26;i<=26;i++)b(i%2?0x5495a6:0x95c6c2,i*.205,3.15,-5.13,.205,2.3,.09)
- for(const i of [-1,1]){
-  b(teal,5.46*i,.47,.3,.2,1.1,11)
-  b(cream,5.46*i,1.04,.3,.23,.06,11)
-  b(black,5.46*i,2.12,-4.18,.26,4.3,2.2)
- }
- b(red,0,-.3,5.81,10.9,.12,.04)
- // Range, sink, brass fittings and freezer.
- for(const x of [-3.9,-2.36,-.82,.72,2.26]){
-  b(teal,x,.8,-4.09,1.49,1.6,1.74)
-  b(0x194336,x,.72,-3.22,1.4,1.28,.06)
-  b(teal,x,.72,-3.17,1.27,1.17,.06)
-  b(cream,x,1.13,-3.1,.64,.065,.09)
- }
- b(cream,-.85,1.68,-4.09,7.88,.18,1.94)
- for(const x of [-4.16,-3.28])for(const z of [-4.48,-3.64]){
-  c(black,x,1.8,z,.38,.07,.38);c(red,x,1.85,z,.26,.04,.26);c(black,x,1.89,z,.19,.04,.19)
- }
- b(black,-1.05,1.8,-4.02,2.28,.05,1.26);b(0x51938a,-1.05,1.84,-4.02,2,.04,1)
- b(cream,-1,2.17,-4.76,.12,.9,.13);b(cream,-1,2.59,-4.5,.12,.12,.65)
- for(let i=0;i<7;i++)c(i%2?cream:0xadb89a,1.25,1.82+i*.08,-4,.59,.074,.59)
- b(0x8eaa8b,4.1,1.88,-4,2.03,3.76,2.05)
- for(const y of [1.19,3.06]){
-  b(cream,4.1,y,-2.92,1.98,y>2?1.26:2.33,.16)
-  b(black,3.38,y,-2.78,.09,.75,.13)
- }
- b(red,4.4,2.99,-2.8,.4,.32,.05,.1)
- b(black,0,3.4,-5,4.64,2.23,.26)
- // The window looks out on a sunlit, slowly moving paper seascape.
- const vista=new T.Group();scene.add(vista)
- vista.position.set(0,3.54,-4.73);vista.rotation.x=-.58
- const cutout=(g,col,x,y,z,w,h,d)=>mesh(vista,g,col,x,y,z,w,h,d,true)
- cutout(box,0x6fd6ff,0,0,0,4.35,1.92,.05)
- cutout(ball,0xffdb53,1.14,.28,.06,.51,.51,.04)
- cutout(box,0x207cbd,0,-.55,.14,4.35,.82,.04)
- const sail=cutout(new T.ConeGeometry(.29,.64,3),0xfff1cc,-.8,-.01,.22,1,1,1)
- const boat=cutout(box,0xff714a,-.8,-.36,.22,.79,.13,.06)
- for(let i=0;i<8;i++)cutout(box,0x8be4f3,i*.53-1.85,-.56-(i%3)*.1,.19,.3,.045,.02)
- for(const x of [-1.52,-1.23,-.94])cutout(ball,0xfffaf0,x,x===-1.23?.57:.49,.13,.32,.14,.05)
- for(const x of [-4.42,-3.5])b(0x253126,x,3.27,-4.69,.86,1.95,.81)
- mesh(scene,box,0xbfffd8,-3.85,2.24,-4.32,2.19,.1,.16,true)
- const room=new T.Mesh(mergeGeometries(parts),mat)
- room.receiveShadow=room.castShadow=true;scene.add(room);renderer.shadowMap.needsUpdate=true
- const drain=new T.Group();scene.add(drain);drain.position.z=.68
- for(const [r,y,col] of [[1.14,.08,black],[1,.16,0xab9d67],[.86,.24,black]])mesh(drain,disk,col,0,y,0,r,.12,r)
- for(let i=-2;i<=2;i++)mesh(drain,box,0xd3ff50,i*.28,.32,0,.09,.05,1.4-.12*i*i,true)
- const spots=[],belts=[]
- const spores=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.37}),88)
- const transfer=new T.InstancedMesh(new T.IcosahedronGeometry(.21,0),new T.MeshStandardMaterial(),8)
- scene.add(spores,transfer)
- const transform=new T.Object3D(),tint=new T.Color()
- spores.frustumCulled=transfer.frustumCulled=false
- for(const k of nodes){
-  const [x,z]=pos(k),group=new T.Group();scene.add(group);group.position.set(x,.04,z)
-  const dirt=new T.Group();group.add(dirt)
-  const plate=mesh(dirt,disk,cream,0,.11,0,1.09,.17,1.09)
-  const rim=mesh(dirt,new T.TorusGeometry(.96,.074,8,36),0xf2eed9,0,.21,0,1,1,1);rim.rotation.x=Math.PI/2
-  const pad=mesh(group,disk,0x141812,0,.34,0,.68,.1,.68)
-  const glyph=mesh(group,box,cream,0,.43,0,.42,.42,.42,true)
-  glyph.rotation.x=-Math.PI/2
-  const belt=new T.Group();scene.add(belt);belt.position.set(x,.15,z)
-  mesh(belt,box,black,1.55,0,0,3.1,.13,.61)
-  for(const sign of [-1,1])mesh(belt,box,0xb4a584,1.55,.09,sign*.29,3.1,.07,.055)
-  const arrows=Array.from({length:5},()=>mesh(belt,new T.ConeGeometry(.19,.28,3),0xdfff56,0,.16,0,1,1,1,true))
-  arrows.forEach(a=>a.rotation.z=-Math.PI/2)
-  spots[k]={group,plate,rim,dirt,glyph,pad};belts[k]={belt,arrows}
- }
- const glyphs=[4,48,3,12,4,10].map((n,i)=>{
-  const s=new T.Shape()
-  for(let j=0;j<n;j++){
-   let a=Math.PI/2+j*2*Math.PI/n+(i===4?Math.PI/4:0),r=i===5&&j%2?.46:1
-   let x=Math.cos(a)*r,y=Math.sin(a)*r
-   if(i===3)[x,y]=[[-1,.32],[-.32,.32],[-.32,1],[.32,1],[.32,.32],[1,.32],[1,-.32],[.32,-.32],[.32,-1],[-.32,-1],[-.32,-.32],[-1,-.32]][j]
-   j?s.lineTo(x,y):s.moveTo(x,y)
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
+ const tilt=.79
+ camera.position.set(0,40*tilt,40*Math.sqrt(1-tilt*tilt));camera.lookAt(0,0,0)
+ scene.background=new T.Color(0x246687)
+ const sun=new T.DirectionalLight(0xffedc4,2.1)
+ sun.position.set(-5,10,5);scene.add(sun,new T.HemisphereLight(0xfffdf1,0x88afdd,1.66))
+ const shapes={box:new T.BoxGeometry(),hex:new T.CylinderGeometry(1,1,1,6),disc:new T.CylinderGeometry(1,1,1,16),cone:new T.ConeGeometry(1,1,8),orb:new T.IcosahedronGeometry(1,1)}
+ const mat=new T.MeshStandardMaterial({roughness:.65,flatShading:true}),temp=new T.Object3D(),color=new T.Color()
+ function layer(){
+  const pools={}
+  function put(shape,col,x,y,z,w,h,d,angle=0,roll=0,pitch=0){
+   if(!pools[shape]){
+    const mesh=new T.InstancedMesh(shapes[shape],mat,4096)
+    mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);pools[shape]=mesh
+   }
+   const mesh=pools[shape]
+   temp.position.set(x,y,z);temp.scale.set(w,h,d);temp.rotation.set(pitch,angle,roll,'YXZ');temp.updateMatrix()
+   mesh.setMatrixAt(mesh.count,temp.matrix);mesh.setColorAt(mesh.count++,color.setHex(col))
   }
-  return new T.ShapeGeometry(s)
- })
- const brush=new T.Group();scene.add(brush)
- const head=mesh(brush,box,0xdfff50,0,.5,0,1,.23,.44)
- mesh(brush,box,cream,.46,1.3,0,.12,1.8,.12).rotation.z=-.49
- const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xeaff46}));scene.add(line)
- let w,h,scale,cy
+  return {put,reset(){for(const m of Object.values(pools))m.count=0},finish(){for(const m of Object.values(pools)){m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true}}}
+ }
+ const land=layer(),factory=layer(),live=layer()
+ const base=land.put
+ for(let j=0;j<520;j++)base('box',0x3986a4,Math.sin(j*73)*27,-1.23,Math.sin(j*j*13)*27,.3+j%5*.23,.04,.055)
+ for(const [k,{x,z,seed,kind,tree}] of Object.entries(tiles)){
+  const shade=[0xd4e1d5,0xc0dbd9,0xc7dede,0xd4e7de][seed%4]
+  base('hex',0x648999,x,-.69,z,1,1.21,1)
+  base('hex',kind?{dust:0xf2bc82,soap:0x79dadc,plate:0xf4dd9e}[kind]:shade,x,-.105,z,.974,.21,.974)
+  if(tree){
+   base('disc',0x8eafa5,x+.12,.02,z-.12,.75,.03,.62)
+   for(const a of [-.31,.27]){
+    const h=1+((seed+a*3)%3)*.2
+    base('disc',0x885742,x+a,.32,z+a,.12,.65,.12)
+    base('cone',0x1e7568,x+a,h*.63,z+a,.52,h,.52)
+    base('cone',0x53ac7d,x+a,h,z+a,.43,h,.43)
+   }
+  }else if(!kind&&seed%3===0)base('hex',0xadcfc9,x+.43,.008,z+.19,.08,.015,.08)
+ }
+ land.finish()
+ function rebuild(s){
+  factory.reset()
+  for(const [k,{kind,x,z}] of Object.entries(tiles)){
+   const type=s.machines[k]
+   const part=(geom,col,a,y,b,...args)=>factory.put(geom,col,x+a,y,z+b,...args)
+   const box=(...args)=>part('box',...args),disc=(...args)=>part('disc',...args)
+   if(type){
+    part('hex',0x839e9d,.11,.015,-.09,.86,.025,.86)
+    disc(ink,0,.135,0,.77,.24,.77)
+    box(colors[type],0,.55,0,1.17,.77,1.09)
+    box(ink,0,.47,.56,.81,.41,.035)
+    box(gold,0,.52,.59,.56,.09,.04)
+    if(type==='hub'){
+     box(white,0,1,0,1.45,.16,1.32)
+     for(const a of [-1,1])box(red,a*.39,1.32,0,.96,.16,1.52,0,-a*.59)
+     box(ink,.43,1.42,-.34,.22,.85,.25)
+     box(white,.43,1.89,-.34,.32,.11,.33)
+    }else if(type==='power'){
+     for(const a of [-.32,.32]){
+      disc(ink,a,1.18,0,.23,.79,.23)
+      for(let j=0;j<3;j++)disc(gold,a,1+j*.2,0,.28,.1,.28)
+     }
+    }else if(type==='wash'){
+     disc(white,0,1,0,.52,.21,.52);disc(blue,0,1.12,0,.43,.045,.43)
+    }else{
+     disc(ink,0,.98,0,.53,.14,.53)
+     disc(white,0,1.09,0,.37,.11,.37)
+    }
+   }else if(kind&&!s.links[k]){
+    if(kind==='dust')for(let j=0;j<7;j++){
+     const a=Math.sin(j*5)*.51,b=Math.cos(j*3)*.36
+     box(j%2?0xa44e25:0xe47b33,a,.15+j*.027,b,.38,.28,.36,j*.7)
+     box(0xffbe66,a,.31+j*.027,b,.24,.04,.23,j*.7)
+    }
+    if(kind==='soap')for(let j=0;j<7;j++)part('orb',j%2?0x11afce:0x75edff,Math.sin(j*4)*.38,.19+j*.055,Math.cos(j*4)*.38,.32,.32,.32)
+    if(kind==='plate')for(let j=0;j<4;j++){
+     disc(j%2?white:0xd9aa59,0,.09+j*.16,0,.61,.16,.61)
+     disc(0xd58a35,0,.18+j*.16,0,.37,.03,.37)
+    }
+   }
+  }
+  for(const [k,ends] of Object.entries(s.links))for(const end of ends){
+   const {x,z}=tiles[k],dx=tiles[end].x-x,dz=tiles[end].z-z,a=-Math.atan2(dz,dx)
+   factory.put('box',ink,x+dx/2,.12,z+dz/2,1.79,.16,.64,a)
+   for(const sign of [-1,1])factory.put('box',0x79969f,x+dx/2-dz*sign*.165,.2,z+dz/2+dx*sign*.165,1.74,.07,.07,a)
+  }
+  factory.finish()
+ }
+ let w,h,scale,cx=0,cz=0,zoom=1,cy,last='',px=0,pz=0
  function resize(){
   w=innerWidth;h=innerHeight;renderer.setSize(w,h,false)
-  const wide=h<=650
-  scale=Math.max(1,Math.min(w/(wide?22:11.85),(h-(wide?8:344))/11.85,83))
-  cy=wide?h*.59:(h-106)/2+scale*1.14
-  cam.left=-w/2/scale;cam.right=-cam.left;cam.top=cy/scale;cam.bottom=(cy-h)/scale;cam.updateProjectionMatrix()
+  scale=Math.min(w/12.3,h/10.8,62)*zoom;cy=h*.47
+  camera.left=cx-w/(2*scale);camera.right=cx+w/(2*scale)
+  camera.top=cy/scale-cz*tilt;camera.bottom=camera.top-h/scale;camera.updateProjectionMatrix()
  }
  resize()
+ function pan(dx,dy,factor=1){
+  zoom=Math.max(.42,Math.min(2.4,zoom*factor))
+  cx=Math.max(-12,Math.min(12,cx-dx/scale));cz=Math.max(-11,Math.min(11,cz-dy/scale/tilt));resize()
+ }
  function pick(x,y){
-  let k=-1,best=1.44
-  const a=(x-w/2)/scale,b=((y-cy)/scale+.25)/.755
-  for(let i=0;i<9;i++){const [u,v]=pos(i),d=Math.hypot(u-a,v-b);if(d<best){best=d;k=i}}
-  return {k,x:a,z:b}
+  let best=1.05,id
+  for(const [k,v] of Object.entries(tiles)){
+   const d=Math.hypot((x-w/2)/scale+cx-v.x,(y-cy)/scale/tilt+cz-v.z+.12)
+   if(d<best){best=d;id=k}
+  }
+  return id
  }
- function draw(s,t,drag,selected){
+ function draw(s,now,path,target,focus){
   if(w!==innerWidth||h!==innerHeight)resize()
-  sail.position.x=boat.position.x=1.48*Math.sin(t*.21)
-  sail.position.y=-.01+.038*Math.sin(t*2)
-  boat.position.y=sail.position.y-.35
-  drain.rotation.y=t*.66
-  brush.visible=!!drag&&!drag.link;line.visible=!!drag&&drag.link
-  if(drag){
-   brush.position.set(drag.x,.2,drag.z);head.scale.z=selected%3===0?.44:.89
-   const [x,z]=pos(drag.from),p=line.geometry.attributes.position
-   p.setXYZ(0,x,.56,z);p.setXYZ(1,drag.x,.56,drag.z);p.needsUpdate=true;line.frustumCulled=false
-  }
-  spores.count=transfer.count=0
-  for(const k of nodes){
-   const {plate,rim,dirt,glyph,pad}=spots[k],i=shape(s,k),kind=i%3,clean=!!s.clean[k]
-   const {belt,arrows}=belts[k],to=s.links[k]
-   dirt.visible=!clean;plate.visible=rim.visible=kind===1
-   dirt.scale.setScalar(drag?.from===k&&!clean?1-.6*drag.work:1)
-   if(!clean)for(let j=0;j<11;j++){
-    const [x,z]=pos(k),a=j*2.4,r=Math.sqrt(j)*.32*dirt.scale.x
-    const size=(kind===0?.45:kind===1?.26:.15)*dirt.scale.x
-    transform.position.set(x+Math.cos(a)*r,kind===1?.28:kind===0?.065:.16,z+Math.sin(a)*r)
-    transform.scale.set(size,size*(kind===0?.12:.64),size)
-    transform.updateMatrix()
-    spores.setMatrixAt(spores.count,transform.matrix)
-    spores.setColorAt(spores.count++,tint.setHex([0xe87825,0x8b470e,0x2a6670][kind]))
-   }
-   glyph.geometry=clean?glyphs[1]:glyphs[i]
-   glyph.material.color.setHex(clean?0xdfff50:colors[i])
-   glyph.scale.setScalar(clean?.2:(selected===i?.5+.055*Math.sin(t*6):.4))
-   pad.material.color.setHex(selected===i&&!clean?0x402420:black)
-   belt.visible=to!=null
-   if(belt.visible){
-    const [x,z]=pos(k),[u,v]=pos(to)
-    // Each connected machine sends waste along its entire path to the drain.
-    let origin=k,phase=(t*.74+k*.47)%9
-    while(phase>=1&&origin!==4){origin=s.links[origin];phase--}
-    if(origin!==4){
-     const [a,b]=pos(origin),[e,f]=pos(s.links[origin])
-     transform.position.set(a+(e-a)*phase,.56,b+(f-b)*phase)
-     transform.scale.setScalar(1);transform.rotation.set(t,t*2,0);transform.updateMatrix()
-     transfer.setMatrixAt(transfer.count,transform.matrix)
-     transfer.setColorAt(transfer.count++,tint.setHex(colors[i]))
-     transform.rotation.set(0,0,0)
-    }
-    belt.rotation.y=-Math.atan2(v-z,u-x)
-    arrows.forEach((m,j)=>m.position.x=((t*2+j)%5)*.62)
+  const key=JSON.stringify([s.links,s.machines])
+  if(key!==last){last=key;rebuild(s)}
+  live.reset()
+  const p=live.put,t=now/1000,phase=Math.min(1,Math.max(0,(now-s.time)/period))
+  const [load,cap]=power(s),running=load<=cap
+  for(const [k,list] of Object.entries(s.links))for(const j of list){
+   const {x,z}=tiles[k],dx=tiles[j].x-x,dz=tiles[j].z-z,a=-Math.atan2(dz,dx)
+   for(let i=0;i<2;i++){
+    const u=(i+(running?(phase*2)%1:.5))*.5
+    for(const sign of [-1,1])p('box',gold,x+dx*u-dz*sign*.045,.24,z+dz*u+dx*sign*.045,.22,.05,.077,a+sign*.61)
    }
   }
-  for(const pool of [spores,transfer]){
-   pool.instanceMatrix.needsUpdate=true
-   if(pool.instanceColor)pool.instanceColor.needsUpdate=true
+  for(const [k,type] of Object.entries(s.machines)){
+   const {x,z}=tiles[k]
+   if(type==='hub'){
+    for(let i=0;i<3;i++){const f=(t*.67+i/3)%1;p('orb',white,x+.42+f*.42,2+f*1.1,z-.34,.17*f+.07,.16,.16)}
+   }else p('box',running?gold:red,x,1.22,z,.79,.09,.12,running?t*3:0)
   }
-  renderer.render(scene,cam)
+  for(const [k,item] of Object.entries(s.cargo)){
+   const {x,z}=tiles[k],out=s.links[k],end=tiles[out?.[(s.turn[k]||0)%out?.length]]
+   const f=end&&running&&!s.cargo[out[0]]?phase:0
+   p(item==='dust'?'box':item==='soap'?'orb':'disc',colors[item],x+((end?.x??x)-x)*f,.44,z+((end?.z??z)-z)*f,.31,item==='soap'?.3:.23,.31)
+  }
+  for(const k of path){const {x,z}=tiles[k];p('hex',gold,x,.055,z,.82,.08,.82)}
+  if(focus&&tiles[focus]){
+   const {x,z}=tiles[focus]
+   p('cone',gold,x,(s.machines[focus]?2.52:1.55)+Math.sin(t*5)*.14,z,.27,.54,.27,0,Math.PI)
+  }
+  const goal=tiles[target]||tiles[hub]
+  px+=(goal.x+.57-px)*.14;pz+=(goal.z+.57-pz)*.14
+  p('disc',ink,px,.19,pz,.29,.35,.29)
+  p('orb',gold,px,.56,pz,.35,.34,.35)
+  p('box',ink,px,.58,pz+.27,.48,.17,.13)
+  p('box',white,px,.89,pz,.11,.28,.11)
+  live.finish();renderer.render(scene,camera)
  }
- return {draw,pick}
+ return {draw,pan,pick,home(){cx=cz=0;zoom=1;resize()}}
 }

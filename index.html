@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>cook it game devs — Housekeeping</title>
+<title>cook it game devs — Kitchen Works</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 :root{color:#e7e4c9;background:#193449;font:bold 13px 'Courier New',monospace;--acid:#ffe169}
@@ -26,10 +26,24 @@ h2{font:bold 23px monospace;color:var(--acid);margin:0 0 10px;text-transform:upp
 #next{width:100%;margin-top:16px;font-weight:bold}
 #sound{position:absolute;right:0;bottom:0;font-size:11px}
 @media(max-height:650px){header,footer{width:23%;left:2%;transform:none}footer{left:auto;right:2%;bottom:20%}nav,section{flex-wrap:wrap}h1{width:100%}#sound{bottom:-60px}#dial{transform:scale(.88)}}
+header,footer{background:#10283cf2;border:1px solid #527285;padding:10px;border-radius:12px;width:min(96%,660px)}
+#dial{width:136px;height:136px;margin:6px 0}
+#dial button{font-size:20px}
+#tool{font-size:10px}
+#hint{font:600 14px/1.3 system-ui;margin:0 auto 9px;color:#ffdd85}
+#clock{font-size:14px}
+#sound{position:static}
+footer{display:grid;grid-template-columns:1fr 146px 1fr;justify-items:center;gap:3px}
+#hint{grid-column:1/-1}
+footer div.stack{display:grid;gap:6px}
+footer .stack button{padding:0 6px;min-width:76px;font-size:12px}
+#copy button{margin:4px 0}
+section{letter-spacing:0}
+@media(max-height:650px){header,footer{width:24%;left:1%;font-size:11px}footer{left:auto;right:1%;bottom:3%;display:flex}footer div.stack{display:flex;gap:2px}footer .stack button{min-width:40px;font-size:10px}#dial{transform:scale(.9);margin:0}#hint{font-size:12px}}
 </style>
 <canvas id="c"></canvas>
 <header><nav><h1>cook it<span>game devs</span></h1><button id="crew">Co-op</button><button id="help">?</button></nav>
 <section><span id="night"></span><strong id="clock"></strong><span id="score"></span></section></header>
-<footer><div id="hint">Entering the house…</div><div id="dial"><div id="tool"></div></div><button id="sound">Audio off</button></footer>
+<footer><div id="hint">Starting the works…</div><div class="stack"><button id="lab">Research</button><button id="home">Center</button></div><div id="dial"><div id="tool"></div></div><div class="stack"><button id="remove">Remove</button><button id="sound">Audio off</button></div></footer>
 <aside id="panel" hidden><h2 id="heading"></h2><div id="copy"></div><button id="next"></button></aside>
-<script type="module" src="/house.js"></script></html>
+<script type="module" src="/works.js"></script></html>
