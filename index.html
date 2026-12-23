@@ -1,0 +1,118 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>cook it game devs</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body{margin:0;background:radial-gradient(ellipse at center,#2875a1,#102441 75%);color:white;font: bold 15px system-ui;overflow:hidden;height:100dvh}
+canvas{position:fixed;inset:0;touch-action:none;width:100%;height:100%}
+main,footer{position:fixed;left:50%;transform:translateX(-50%);width:min(94%,560px);text-align:center}
+main{top:max(14px,env(safe-area-inset-top))}footer{bottom:max(15px,env(safe-area-inset-bottom))}
+nav{display:flex;align-items:center;gap:8px;justify-content:center}
+h1{font:1000 clamp(19px,5vw,25px) system-ui;line-height:.91;letter-spacing:-1px;margin:0 auto 0 0;text-shadow:0 3px #307aaa,0 6px #091932;transform:skew(-8deg)}
+h1 span{display:block;color:#69edff}
+button,article,aside{color:white;background:#193659;border:2px solid #47709a;border-radius:13px;box-shadow:0 4px #071a34,inset 0 2px #ffffff18;font:inherit}
+button{cursor:pointer;min-width:44px;height:45px}
+button:active{transform:translateY(2px)}
+article{display:flex;margin-top:12px;padding:11px 15px;align-items:center;text-align:left;background:#102847f5;gap:12px}
+small{display:block;color:#86eaff;font:bold 11px monospace;letter-spacing:1.6px;margin-bottom:3px}
+#count{margin-left:auto;color:#ffdc76;font:900 20px monospace}
+footer button{flex:1;height:62px;font-size:12px}
+b{display:block;font: bold 24px monospace}
+.on,#next{background:#ffbf48;color:#302339;border-color:#ffe595;box-shadow:0 4px #ad5925,inset 0 2px #fff5}
+p{margin:0 0 14px;text-shadow:0 2px #071a34;font-size:14px}
+aside{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90%,380px);padding:22px;line-height:1.6;box-shadow:0 0 0 100vmax #041125ae}
+#next{width:100%;margin-top:20px}h2{margin:0 0 12px;color:#ffda77}
+@media(max-height:520px){main,footer{width:23%;transform:none;left:1%}footer{left:auto;right:1%}nav{flex-wrap:wrap}h1{width:100%}article{display:block}}
+@media(max-width:420px){nav{gap:4px}h1{font-size:19px}main button{font-size:13px}} @media(max-width:340px){h1{font-size:16px}main button{min-width:37px}}</style>
+<canvas id=c></canvas>
+<main><nav><h1>cook it <span>game devs</span></h1><button id=crew>Co-op</button><button id=speed>1×</button><button id=help>?</button><button id=pause>Ⅱ</button></nav>
+<article><div><small id=level></small>Load the sleigh</div><div id=count></div></article></main>
+<footer><p id=hint></p><nav><button id=belt class=on><b>❯❯</b>Belt</button><button id=erase><b>◇</b>Erase</button><button id=undo><b>↶</b>Undo</button><button id=boost><b>ϟ</b>Upgrade</button></nav></footer>
+<aside hidden id=panel><h2 id=heading></h2><div id=copy></div><button id=next>Continue</button></aside>
+<script>
+const key='frostline7',maps=[
+['Pine Bay',6,'-3,0','2,-3','1,2','0,0'],
+['Blue Narrows',10,'-3,2','3,-3','-1,-2','1,0'],
+['Polar Pass',15,'-2,-1','3,0','-3,3','0,-2']]
+let state,tiles,A,B,S,H,goal,R,X,Y,history=[],mode=0,drag,rate=1,t=0,last=0,items=[],stock=[0,0],cycle=0,frame=0
+</script><script src="client.js"></script><script>
+if(!room)try{state=JSON.parse(localStorage.getItem(key))}catch{}
+function save(){if(room)return;try{localStorage.setItem(key,JSON.stringify(state))}catch{}}
+function start(i){
+state={i,n:0,links:{},upgrade:false};setup();save()}
+function setup(){
+let [name,g,a,b,s,h]=maps[state.i];A=a;B=b;S=s;H=h;goal=g
+level.textContent='0'+(state.i+1)+' / '+name.toUpperCase()
+tiles={};history=[];items=[];stock=[0,0];cycle=0
+for(let r=-3;r<=3;r++)for(let q=-3;q<=3;q++){
+if(Math.abs(q+r)>3)continue
+let k=q+','+r
+tiles[k]={q,r,x:1.732*(q+r/2),y:r*1.5,tree:[
+['-1,-2','-2,3','3,-1','-3,2','3,-3','-2,1'],
+['0,0','0,1','-1,1','1,-2','2,1','-3,1','3,-1'],
+['-1,0','1,0','-2,2','2,-2','-1,-1','1,1','-3,1']
+][state.i].includes(k)}
+}
+select(0);update()
+}
+function route(k,end){
+let path=[k]
+while(k!==end){k=state.links[k];if(!k||path.includes(k)||[A,B,H,S].includes(k)&&k!==end)return null;path.push(k)}
+return path}
+function update(){
+count.textContent='🎁 '+state.n+'/'+goal
+hint.textContent=mode?'Tap or drag across belts to remove them':!route(A,H)?'Drag a belt from the logs to the red workshop':!route(B,H)?'Connect the blue crystals to the workshop':!route(H,S)?'Drag from the workshop to the sleigh':state.upgrade?'Turbo production active':state.n>=3?'Upgrade available • Tap ϟ for faster production':'Factory running • Gifts on the way'
+boost.style.color=state.n>=3&&!state.upgrade?'#ffcd58':'white'
+}
+function select(m){mode=m;belt.className=m?'':'on';erase.className=m?'on':'';update()}
+belt.onclick=()=>select(0);erase.onclick=()=>select(1)
+speed.onclick=()=>{if(room)return sync({op:"speed",rate:3-rate});rate=3-rate;speed.textContent=rate+'×'}
+function modal(title,msg,label='Continue',fn=()=>{}){
+panel.hidden=false;heading.textContent=title;copy.innerHTML=msg;next.textContent=label;next.onclick=()=>{panel.hidden=true;fn()}}
+if(room)pause.hidden=true;pause.onclick=()=>modal('Paused','Your factory is on hold.','Resume')
+help.onclick=()=>modal('How to play','Drag from the logs to the red workshop. Draw a separate line from the crystals. Then drag from the workshop to the sleigh.<br><br>One log + one crystal makes a gift. Belts move in the direction you draw. Each tile has one exit. Avoid trees and keep the three routes separate. Short drags between neighbors work too.<br><br>After three gifts, tap Upgrade to speed up your machines.')
+boost.onclick=()=>state.n<3?modal('Turbo motors','Deliver 3 gifts on this island to unlock faster machines and belts.'):room?sync({op:"boost"}): (state.upgrade=true,save(),update())
+function win(){let i=state.i;modal(i===2?'All 31 gifts delivered!':'Sleigh loaded!',maps[i][0]+' complete. '+goal+' gifts are heading out into the snow.',i===2?'Play again':'Next island',()=>room?sync({op:'next'}):start((i+1)%3))}
+state?setup():start(0);if(state.n>=goal)win();if(room){crew.textContent="Joining";sync();setInterval(()=>sync(),250);document.addEventListener("visibilitychange",()=>sync())}
+function edit(){items=[];stock=[0,0];cycle=0;update();save()}
+undo.onclick=()=>{if(history.length&&!busy&&!drag){let old=state.links;state.links=history.pop();edit();if(room)sendEdit(old)}}
+function near(x,y){
+let d=1,k
+for(let [id,v] of Object.entries(tiles)){let l=Math.hypot((x-X)/R-v.x,(y-Y)/R-v.y);if(l<d){d=l;k=id}}
+return k}
+function drawTo(x,y){
+let k=near(x,y),l=state.links
+if(!k||tiles[k].tree){drag.k=null;return}
+if(k===drag.k)return
+let p=drag.k;drag.k=k
+if(mode){delete l[k];for(let j in l)if(l[j]===k)delete l[j]}
+else if(p&&p!==S&&p!==k&&k!==A&&k!==B&&Math.hypot(tiles[p].x-tiles[k].x,tiles[p].y-tiles[k].y)<2){if(l[k]===p)delete l[k];l[p]=k}
+update()}
+c.onpointerdown=e=>{if(drag||!panel.hidden||room&&(!ready||busy||state.n>=goal))return;c.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,old:{...state.links}};drawTo(drag.x,drag.y)}
+c.onpointermove=e=>{if(drag?.id!==e.pointerId)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y,n=Math.ceil(Math.hypot(dx,dy)/(R*.3));for(let i=1;i<=n;i++)drawTo(drag.x+dx*i/n,drag.y+dy*i/n);drag.x=e.clientX;drag.y=e.clientY}
+c.onpointerup=c.onpointercancel=e=>{if(drag?.id===e.pointerId){if(JSON.stringify(drag.old)!==JSON.stringify(state.links)){let old=drag.old;history.push(old);edit();drag=null;if(room)sendEdit(old)}drag=null}}
+function tick(dt){
+cycle-=dt
+if(cycle<=0){cycle=2;[A,B].forEach((a,i)=>{let path=route(a,H);if(path&&stock[i]<4)items.push({path,i,u:0})})}
+for(let o of [...items]){
+o.u+=dt*1.65
+if(o.u>=o.path.length-1){items.splice(items.indexOf(o),1)
+if(o.i===2){if(room)continue;state.n++;save();update();if(state.n>=goal){win();return}}else stock[o.i]++}}
+let path=route(H,S);if(path&&stock.every(Boolean)){stock[0]--;stock[1]--;items.push({path,i:2,u:0})}}
+function run(draw){
+ function render(ms){
+  const w=innerWidth,h=innerHeight
+  R=h<=520?Math.min(w/24,h/12):Math.min(w/12.6,(h-245)/12,65)
+  X=w/2;Y=h/2
+  const dt=Math.min(.06,(ms-last)/1000)*rate*(state.upgrade?1.65:1)
+  last=ms
+  if(panel.hidden&&!drag){t+=dt;tick(dt)}
+  const target=!route(A,H)?A:!route(B,H)?B:!route(H,S)?H:null
+  draw({tiles,A,B,H,S,state,items,t,w,h,R,ms,target,drag})
+  requestAnimationFrame(render)
+ }
+ requestAnimationFrame(render)
+}
+import('/scene.js').then(({createView})=>run(createView(c))).catch(err=>{
+ console.error(err)
+ modal('3D unavailable','Use an iPhone 12 Pro Max or newer with WebGL 2 enabled. Check your connection and reload.','Reload',()=>location.reload())
+})
+</script></html>
