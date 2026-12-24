@@ -37,7 +37,7 @@ export function assembleTile(plan,stripes){
  return out
 }
 export async function fetchStripe(g,fetcher=fetch){
- const response=await fetcher(g.url,{headers:{Range:`bytes=${g.start}-${g.end}`,'Accept-Encoding':'identity'},redirect:'error'})
+ const response=await fetcher(g.url,{headers:{Range:`bytes=${g.start}-${g.end}`,'Accept-Encoding':'identity'},redirect:'error',signal:AbortSignal.timeout(15000)})
  if(response.status!==206||response.headers.get('Content-Range')!==`bytes ${g.start}-${g.end}/${g.total}`)throw new Error('NASA MOLA source did not return the exact requested byte range')
  const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length!==g.end-g.start+1)throw new Error('NASA MOLA source range truncated')
  return bytes

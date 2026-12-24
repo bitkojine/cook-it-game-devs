@@ -3,6 +3,7 @@ import {RADIUS,surface,frame} from './mars/planet.mjs'
 import {coordinates,elevation,SEA_LEVEL,MOLA_PPD,molaGrid,MOLA_WIDTH,MOLA_HEIGHT} from './mars/mola.mjs'
 import {origin,landscape,spacing} from './world.mjs'
 import {planetPoint,localOffset,dot} from './planet-camera.js'
+import {terrainAtlas} from './mars/terrain-atlas.js'
 const colors={water:[36,119,150],'red-rock':[179,102,64],forest:[48,111,62],grass:[121,169,85]}
 const homeUnit=origin.map(n=>n/RADIUS),localLimit=Math.cos(230/RADIUS)
 export function overviewColor(p,resolution=0){
@@ -64,12 +65,13 @@ function elevationTexture(grid){
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
  return tex
 }
-const LOCAL_SIZE=464
+// The local chart stores one value per canonical six metre hex, not
+// one texel per screen/world pixel. The shader draws geometric cell edges.
+const LOCAL_SIZE=161,LOCAL_ORIGIN=80
 function localTexture(){
  const data=new Uint8Array(LOCAL_SIZE*LOCAL_SIZE*4)
  for(let j=0;j<LOCAL_SIZE;j++)for(let i=0;i<LOCAL_SIZE;i++){
-  const x=i+.5-LOCAL_SIZE/2,z=j+.5-LOCAL_SIZE/2,r=Math.round(z/(spacing*Math.sqrt(.75))),q=Math.round(x/spacing-r/2)
-  const t=landscape(q,r),rgb=colors[t.water?'water':t.forest?'forest':'grass'],k=(j*LOCAL_SIZE+i)*4
+  const t=landscape(i-LOCAL_ORIGIN,j-LOCAL_ORIGIN),rgb=colors[t.water?'water':t.forest?'forest':'grass'],k=(j*LOCAL_SIZE+i)*4
   data.set([...rgb,t.h+128],k)
  }
  const tex=new T.DataTexture(data,LOCAL_SIZE,LOCAL_SIZE)
@@ -81,7 +83,8 @@ const vertexShader=`
  void main(){screenUV=uv;gl_Position=vec4(position.xy,0.,1.);}
 `
 const fragmentShader=`
- uniform sampler2D topo, district;
+ uniform sampler2D topo, district, terrainAtlas, terrainIndex;
+ uniform float terrainPpd;
  uniform vec2 viewport,poleMean;
  uniform vec3 up,right,down,homeUp,homeEast,homeNorth;
  uniform float mpp;
@@ -92,6 +95,77 @@ const fragmentShader=`
   float h=dot(b,vec2(256.,1.))-32768.;
   float edge=clamp(min(uv.y,1.-uv.y)*180.*8.,0.,1.);
   return mix(uv.y<.5?poleMean.x:poleMean.y,h,edge);
+ }
+ // Read padded tiles from a bounded texture atlas. The same adjacent
+ // samples are used on both sides of any tile seam.
+ vec3 tileLocation(vec2 uv){
+  vec2 cells=vec2(360.,180.)*terrainPpd;
+  vec2 samplePos=vec2(fract(uv.x),clamp(uv.y,0.,.999999))*cells;
+  vec2 tile=floor(samplePos/128.),size=ceil(cells/128.);
+  float slot=floor(texture2D(terrainIndex,(tile+.5)/size).r*255.+.5)-1.;
+  vec2 at=vec2(mod(slot,6.),floor(slot/6.))*130.+samplePos-tile*128.+1.;
+  return vec3(at,slot);
+ }
+ float localElev(vec2 loc){
+  vec2 b=texture2D(terrainAtlas,loc/780.).rg*255.;
+  return dot(b,vec2(256.,1.))-32768.;
+ }
+ // Designed agricultural infrastructure on future Mars, not a fictional
+ // elevation map. Stable metre-scale plots and rows appear as zoom permits.
+ vec3 farmCover(vec3 rgb,vec3 p,float h){
+  if(mpp>360.)return rgb;
+  // Stable tangent-like coordinates from the dominant world axis. At the
+  // angular seams the selected material is only future landcover, not relief.
+  vec3 a=abs(p);vec2 xy=a.z>=max(a.x,a.y)?p.xy:(a.x>=a.y?p.yz:p.xz);
+  xy*=R;
+  float detail=1.-smoothstep(70.,200.,mpp);
+  if(h<SEA){
+   // Long coherent wave bands, no stochastic noise or magnified raster.
+   float phase=xy.x*.013+xy.y*.008+sin(xy.y*.003)*1.8;
+   float waves=pow(.5+.5*sin(phase),12.);
+   float swells=pow(.5+.5*sin(xy.x*.64+xy.y*.42+sin(xy.y*.16)*1.5),12.);
+   float ripples=pow(.5+.5*sin(xy.x*2.7+xy.y*1.3+sin(xy.y*.45)*1.8),10.);
+   vec3 shimmer=vec3(11.,23.,27.)*(waves*(1.-smoothstep(5.,40.,mpp))+swells*(1.-smoothstep(.7,3.,mpp))+ripples*(1.-smoothstep(.15,.55,mpp)));
+   return rgb+detail*shimmer;
+  }
+  if(h>4200.){
+   // Imagined layered exposed rock and snow, not added topographic features.
+   float band=fract((xy.y+xy.x*.28)/124.);
+   float aa=clamp(mpp/124.,.01,.22);
+   float strata=smoothstep(.15-aa,.15+aa,band)*(1.-smoothstep(.85-aa,.85+aa,band));
+   vec3 rock=mix(vec3(151.,127.,109.),vec3(210.,207.,194.),strata);
+   return mix(rgb,rock,min(.7,detail)*(1.-smoothstep(10.,70.,mpp)));
+  }
+  // Multiscale farm estates are deliberate layouts: fields, wooded
+  // windbreaks, access tracks and varying crop colours.
+  vec2 area=floor(xy/768.),f=fract(xy/768.);
+  vec2 estate=floor(xy/3072.);
+  float districtId=fract(sin(dot(mod(estate,512.),vec2(23.731,47.913)))*43758.5453);
+  float id=fract(sin(dot(mod(area,512.),vec2(27.137,79.419)))*43758.5453);
+  float aa=clamp(mpp/768.,.0004,.15);
+  float margin=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
+  float plot=smoothstep(.045-aa,.045+aa,margin);
+  vec3 crops=mix(vec3(104.,143.,69.),vec3(177.,172.,90.),id);
+  if(id>.79)crops=vec3(71.,122.,69.);
+  if(districtId>.78)crops=mix(crops,vec3(60.,112.,70.),.7);
+  float estateEdge=min(min(fract(xy.x/3072.),1.-fract(xy.x/3072.)),min(fract(xy.y/3072.),1.-fract(xy.y/3072.)));
+  float access=smoothstep(.007-mpp/3072.,.007+mpp/3072.,estateEdge);
+  vec3 c=mix(rgb,mix(vec3(121.,117.,88.),mix(vec3(82.,118.,66.),crops,plot),access),.72*detail);
+  vec2 sub=fract(xy/64.);
+  float edge=min(min(sub.x,1.-sub.x),min(sub.y,1.-sub.y));
+  float aa2=clamp(mpp/64.,.002,.25);
+  float bed=smoothstep(.045-aa2,.045+aa2,edge);
+  c=mix(c,c*mix(.78,1.04,bed),plot*(1.-smoothstep(8.,32.,mpp)));
+  float row=fract((id>.5?xy.x:xy.y)/6.);
+  float rows=smoothstep(.16-clamp(mpp/6.,.015,.25),.16+clamp(mpp/6.,.015,.25),min(row,1.-row));
+  return mix(c,c*mix(.83,1.06,rows),plot*bed*(1.-smoothstep(.65,3.,mpp)));
+ }
+ vec2 chartHex(vec2 p){
+  float r=p.y/(6.*sqrt(.75)),q=p.x/6.-r*.5;
+  vec3 cube=vec3(q,r,-q-r),cell=floor(cube+.5),err=abs(cell-cube);
+  if(err.x>err.y&&err.x>err.z)cell.x=-cell.y-cell.z;
+  else if(err.y>err.z)cell.y=-cell.x-cell.z;
+  return cell.xy;
  }
  vec3 palette(float h,float lat){
   if(h<SEA){float d=clamp((SEA-h)/4700.,0.,1.);return vec3(36.,119.,150.)-d*vec3(18.,54.,45.);}
@@ -114,11 +188,24 @@ const fragmentShader=`
   float h=elev(uv);
   float step=max(.25,mpp/R*180./PI);
   float slope=elev(uv-vec2(0.,step/180.))-elev(uv+vec2(0.,step/180.))+elev(uv-vec2(step/360.,0.))-elev(uv+vec2(step/360.,0.));
-  float rel=clamp(slope/max(800.,mpp*.045),-8.,8.);float ex=exp(2.*rel);float shade=1.+.28*(ex-1.)/(ex+1.);
-  vec3 rgb=palette(h,lat);
+  float relScale=max(800.,mpp*.045);
+  if(terrainPpd>4.){
+   vec3 tl=tileLocation(uv);
+   if(tl.z>=0.){
+    h=localElev(tl.xy);
+    // One source sample, not one display pixel. Padded edge data
+    // permits continuous relief even for exact tile boundary points.
+    slope=localElev(tl.xy-vec2(0.,.5))-localElev(tl.xy+vec2(0.,.5))+localElev(tl.xy-vec2(.5,0.))-localElev(tl.xy+vec2(.5,0.));
+    relScale=max(60.,800.*4./terrainPpd);
+   }
+  }
+  float rel=clamp(slope/relScale,-8.,8.);float ex=exp(2.*rel);float shade=1.+.28*(ex-1.)/(ex+1.);
+  vec3 rgb=farmCover(palette(h,lat),at,h);
   vec2 local=vec2(dot(homeEast,at),dot(homeNorth,at))*R;
   if(mpp<30.&&dot(homeUp,at)>0.&&length(local)<230.){
-   vec4 t=texture2D(district,local/464.+.5);rgb=t.rgb*255.;h=t.a*255.-128.;shade=1.;
+   vec4 t=texture2D(district,(chartHex(local)+80.5)/161.);
+   float weight=(1.-smoothstep(115.,230.,length(local)))*(1.-smoothstep(4.,18.,mpp));
+   rgb=mix(rgb,t.rgb*255.,weight);h=mix(h,t.a*255.-128.,weight);shade=mix(shade,1.,weight);
   }
   float light=clamp(.73+z*.36-p.x*.17-p.y*.15,.56,1.19);
   vec3 color=rgb*light*clamp(1.+h/25000.,.78,1.22)*shade/255.;
@@ -137,13 +224,14 @@ export function makePlanetOverview(renderer){
  camera.position.z=2
  const {up:homeUp,east:homeEast,north:homeNorth}=frame(origin)
  const vector=v=>new T.Vector3(...v)
+ const tiles=terrainAtlas()
  const grid=molaGrid(),mean=row=>grid.subarray(row*MOLA_WIDTH,(row+1)*MOLA_WIDTH).reduce((a,b)=>a+b,0)/MOLA_WIDTH
- const uniforms={topo:{value:elevationTexture(grid)},poleMean:{value:new T.Vector2(mean(0),mean(MOLA_HEIGHT-1))},district:{value:localTexture()},viewport:{value:new T.Vector2()},mpp:{value:0},
+ const uniforms={...tiles.uniforms,topo:{value:elevationTexture(grid)},poleMean:{value:new T.Vector2(mean(0),mean(MOLA_HEIGHT-1))},district:{value:localTexture()},viewport:{value:new T.Vector2()},mpp:{value:0},
   up:{value:new T.Vector3()},right:{value:new T.Vector3()},down:{value:new T.Vector3()},
   homeUp:{value:vector(homeUp)},homeEast:{value:vector(homeEast)},homeNorth:{value:vector(homeNorth)}}
  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false})
  const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material);mesh.frustumCulled=false;scene.add(mesh)
- return {render(cam,w,h){
+ return {update(cam,w,h){tiles.update(cam,w,h,renderer.getPixelRatio())},elevation:tiles.elevation,revision:tiles.revision,status:tiles.status,ppd:tiles.ppd,suspend:tiles.suspend,render(cam,w,h){
   uniforms.viewport.value.set(w,h);uniforms.mpp.value=cam.mpp
   for(const name of ['up','right','down'])uniforms[name].value.fromArray(cam[name])
   renderer.render(scene,camera)

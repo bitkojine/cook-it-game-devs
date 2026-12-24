@@ -9,11 +9,12 @@ const DB={prepare(sql){
  const stmt=db.prepare(sql)
  return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}
 }}
+const tiles=new Map(),TERRAIN={async get(k){const b=tiles.get(k);return b?{size:b.length,body:b}:null},async put(k,b){if(tiles.size>=128)tiles.delete(tiles.keys().next().value);tiles.set(k,b.slice())}}
 createServer(async(req,res)=>{
  try{
   const request=new Request('http://localhost:8787'+req.url,{headers:req.headers,method:req.method,
    ...(req.method==='POST'?{body:req,duplex:'half'}:{})})
-  const response=await worker.fetch(request,{DB})
+  const response=await worker.fetch(request,{DB,TERRAIN})
   res.writeHead(response.status,Object.fromEntries(response.headers))
   res.end(Buffer.from(await response.arrayBuffer()))
  }catch(err){console.error(err);res.writeHead(500).end()}

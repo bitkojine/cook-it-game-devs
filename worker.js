@@ -1,9 +1,11 @@
+import {serveTerrain} from './mars/terrain-delivery.mjs'
 import {create,command,advance,quota} from './sim.mjs'
 const key='mm:green-mars:district-1'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
 export default {async fetch(req,env){
  const url=new URL(req.url)
+ if(url.pathname.startsWith('/terrain/'))return serveTerrain(req,env.TERRAIN)
  if(url.pathname==='/app.js')return new Response(sceneSource,{headers:{...headers,'Content-Type':'text/javascript;charset=utf-8'}})
  if(url.pathname!=='/world')return new Response(page,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}})
  const token=req.headers.get('X-Player')
