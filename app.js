@@ -1,6 +1,7 @@
 import {icons} from './icons.generated.mjs'
 import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
+import {MapPointers} from './map-pointers.js'
 import {checkPlan} from './construction.mjs'
 import {emotion,faces} from './emotions.js'
 import {terrain,types,duration,capacity} from './world.mjs'
@@ -14,7 +15,7 @@ for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.da
 const canvas=$('map')
 let view
 try{view=makeView(canvas)}catch(e){$('detail').textContent='This build needs WebGL 2. Open it in Safari or Chrome.';throw e}
-let state,stamp=0,mode='inspect',cat='Food',marks=[],inspect,drag,pinch,waiting=false,online=false,toastTimer,dialog='',lastFleet
+let state,stamp=0,mode='inspect',cat='Food',marks=[],inspect,drag,waiting=false,online=false,toastTimer,dialog='',lastFleet
 const categories={Farm:['farm','garden'],Process:['grill','mill','oven','garage'],Route:['belt','road','remove'],Storage:['storage','port']}
 const occupied=k=>state?.structures[k]||state?.belts.find(l=>l.path.slice(1,-1).includes(k))
 const names={inspect:'Inspect',remove:'Salvage'}
@@ -145,7 +146,7 @@ $('ok').onclick=()=>{
 
  else open($('ok').textContent==='Fleet'?'Fleet':'Workers')
 }
-const touches=new Map()
+const touches=new MapPointers()
 const walkInput=new MovementInput()
 let firstPerson=false,lookDrag=null
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD'])
@@ -165,7 +166,7 @@ function toggleView(){
   if(document.pointerLockElement===canvas)document.exitPointerLock?.()
  }else{
   if(!view.enter(state)){notify('No walkable ground near this viewpoint');return}
-  firstPerson=true;touches.clear();drag=null;pinch=null
+  firstPerson=true;touches.clear();drag=null
  }
  document.querySelector('main').classList.toggle('first-person',firstPerson)
  $('pov').hidden=!firstPerson
@@ -185,7 +186,6 @@ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElemen
 $('exitpov').onclick=toggleView
 $('explore').onclick=toggleView
 
-function measure(){const [a,b]=[...touches.values()];return [Math.hypot(a.x-b.x,a.y-b.y),(a.x+b.x)/2,(a.y+b.y)/2]}
 function pick(x,y){const r=canvas.getBoundingClientRect();return view.pick(x-r.left,y-r.top,state,!['inspect','remove'].includes(mode))}
 canvas.onpointerdown=e=>{
  if(!state)return
@@ -197,8 +197,8 @@ canvas.onpointerdown=e=>{
   return
  }
  const x=e.clientX,y=e.clientY
- canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x,y})
- if(touches.size>1){drag=null;pinch=measure();return}
+ canvas.setPointerCapture(e.pointerId);touches.start(e.pointerId,x,y)
+ if(touches.size>1){drag=null;return}
  drag={x,y,ox:x,oy:y,moved:false}
  if(['road','belt'].includes(mode)){const k=pick(x,y);marks=k?[k]:[];update()}
 }
@@ -206,10 +206,8 @@ canvas.onpointermove=e=>{
  if(firstPerson){if(lookDrag?.id===e.pointerId&&document.pointerLockElement!==canvas){view.aim(e.clientX-lookDrag.x,e.clientY-lookDrag.y);lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY}}return}
  if(!touches.has(e.pointerId))return
  const x=e.clientX,y=e.clientY
- touches.set(e.pointerId,{x,y})
- if(touches.size>1){
-  const a=measure();view.pan(a[1]-pinch[1],a[2]-pinch[2],a[0]/Math.max(1,pinch[0]));pinch=a;return
- }
+ const delta=touches.move(e.pointerId,x,y)
+ if(touches.size>1){if(delta)view.pan(...delta);return}
  if(!drag)return
  const dx=x-drag.x,dy=y-drag.y
  if(Math.hypot(x-drag.ox,y-drag.oy)>7)drag.moved=true
@@ -227,7 +225,9 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=e=>{
  if(firstPerson){if(lookDrag?.id===e.pointerId)lookDrag=null;return}
- canvas.onpointermove(e);touches.delete(e.pointerId)
+ if(!touches.has(e.pointerId))return
+ if(touches.size>1){touches.end(e.pointerId);drag=null;return}
+ canvas.onpointermove(e);touches.end(e.pointerId)
  if(!drag)return
  if(!drag.moved&&!['road','belt'].includes(mode)){
   const k=pick(e.clientX,e.clientY)
@@ -236,7 +236,8 @@ canvas.onpointerup=e=>{
  }
  drag=null;update()
 }
-canvas.onpointercancel=e=>{if(lookDrag?.id===e.pointerId)lookDrag=null;touches.delete(e.pointerId);drag=null}
+canvas.onpointercancel=e=>{if(lookDrag?.id===e.pointerId)lookDrag=null;if(touches.has(e.pointerId)){touches.end(e.pointerId);drag=null}}
+canvas.onlostpointercapture=canvas.onpointercancel
 canvas.onwheel=e=>{e.preventDefault();view.pan(0,0,Math.exp(-e.deltaY*.001))}
 let last=0,previousFrame=0,renderedFrame=0
 function frame(ms){
