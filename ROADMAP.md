@@ -20,3 +20,6 @@ Performance is a cross-cutting gate: record repeatable frame-time, memory, netwo
 2. Rendering: profile native-DPR3 visible geometry, culling, frame scheduling and prolonged motion; repeat on real iPhone Safari and hardware desktop. Never conceal cost by lowering resolution.
 3. Network: measure sustained local and isolated hosted concurrency, then replace snapshot polling with efficient incremental updates as architecture permits; keep production free of stress traffic.
 4. Log raw metrics per candidate with the same scenarios and environment, distinguishing regression evidence from noise and native-device from software rendering.
+
+
+**Measured v29 checkpoint:** the assignment index reduced 106-building catch-up from 1,456 ms to 212 ms. [Benchmark](benchmarks/SIMULATION-INDEX.md). Route finding is now a leading simulation hotspot; native-resolution GPU/visible-geometry cost and network scaling remain open. Measure each separately before claiming an improvement.
