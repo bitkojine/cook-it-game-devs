@@ -87,3 +87,8 @@ The main menu opens on the complete Mars globe before connecting to the shared f
 
 
 The overview uses measured MOLA tiles from 16, 32, 64 and 128 pixels/degree at regional scales (128 ppd is approximately 463 m at the equator, with 64 ppd for polar regions). Each tile contains original signed 16-bit metres and one adjacent sample on each side. The read-only Worker endpoint validates exact NASA HTTP ranges, and the optional hosted R2 binding `TERRAIN` stores only immutable public terrain data; local development uses a bounded in-memory cache. The GPU atlas is bounded and updated only when complete coverage is available. Fictional future landcover (fields, windbreaks, access tracks, water and local factory hexes) is distinguished from measured elevation. The active source resolution and loading status appear in the map. Browser smoke tests exercise actual pinch gestures, native display backing resolution, gameplay, and (with `MUNCH_REQUIRE_TERRAIN=1`) real measured regional tile loading.
+
+
+## Performance engineering
+
+See [the reproducible performance benchmark and raw results](benchmarks/README.md). Local stress/simulation and software rendering calculations are distinct from native device performance and production capacity. Fleet report updates retain their UI rows across polling and clock ticks; browser smoke asserts row identity.

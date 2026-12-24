@@ -142,23 +142,38 @@ function update(){
 }
 let reportState,reportCache,dialogHTML
 function currentReport(s){if(reportState!==s){reportState=s;reportCache=productionReport(s)}return reportCache}
+const fleetStages=['farm','mill','oven','garden','grill','port']
+const fleetMarkup='<div class="fleet-summary"><strong id="fleet-cargo"></strong><span id="fleet-cargo-label"></span><small id="fleet-reservations"></small></div><div class="fleet-info"><span id="fleet-time"></span><span id="fleet-account"></span></div><p id="fleet-contract-status"></p><section class="production-focus"><small id="production-freshness"></small><b id="production-title"></b><p id="production-detail"></p></section><h3>Food chain</h3><div class="chain">'+fleetStages.map(t=>'<div class="chain-row">'+icon(t)+'<div><b>'+types[t].label+'</b><small id="stage-'+t+'"></small></div><span id="output-'+t+'"></span></div>').join('')+'</div><p class="crew-summary" id="crew-summary"></p><p id="fleet-last" hidden></p><section id="fleet-history" hidden><h3>Recent flights</h3>'+Array.from({length:5},(_,i)=>'<p id="flight-history-'+i+'" hidden></p>').join('')+'</section>'
+function fleetContent(s){
+ const report=currentReport(s),c=report.contract
+ // Keep icons and rows mounted; clock and polling only update changed text.
+ if(dialogHTML!==fleetMarkup){$('copy').innerHTML=fleetMarkup;dialogHTML=fleetMarkup}
+ $('focus-production').hidden=!(report.focus.key||report.focus.build)
+ $('sign').hidden=c.signed||!c.canSign;$('sign').disabled=!online
+ text('sign','Sign for '+c.total+' burgers')
+ text('focus-production',report.focus.build?'Build '+types[report.focus.build].label:'Show affected site')
+ text('fleet-cargo',c.loaded+' / '+c.total)
+ text('fleet-cargo-label',c.signed?'Your cargo allocated':'Cargo available if you sign')
+ text('fleet-reservations',s.delivered+' burgers loaded · '+c.earlier+' still owed to earlier signers')
+ text('fleet-time','Flight '+s.fleet+' · '+$('clock').textContent)
+ text('fleet-account','Credit '+s.me.credit+' · Debt '+s.me.debt)
+ text('fleet-contract-status',c.signed?(c.remaining?c.remaining+' burgers still needed':'Contract cargo complete')+' · signed for '+c.total:c.canSign?'Sign to earn 2 credits now, 8 on completion; missed flight adds 5 debt.':'Signing opens on the next flight.')
+ text('production-freshness',online?'Live production check':'Last known production check · offline')
+ text('production-title',report.focus.title);text('production-detail',report.focus.detail)
+ for(const r of report.rows){text('stage-'+r.type,stageLabel(r));text('output-'+r.type,r.type==='port'?s.delivered+' loaded':r.output+' ready')}
+ text('crew-summary','Bots: '+report.crew.hauling+' hauling · '+report.crew.building+' building · '+report.crew.idle+' idle')
+ $('fleet-last').hidden=!s.me.last
+ if(s.me.last)text('fleet-last','Last contract · '+s.me.last.filled+'/'+s.me.last.goal)
+ $('fleet-history').hidden=!s.log.length
+ for(let i=0;i<5;i++){const f=s.log[i];$('flight-history-'+i).hidden=!f;if(f)text('flight-history-'+i,'Flight '+f.fleet+' · '+f.shipped+' shipped')}
+}
 function dialogContent(){
  const s=state
- $('sign').hidden=true; $('focus-production').hidden=true; $('jobs').hidden=dialog==='Workers';$('east').hidden=dialog!=='Mechanical Munchies'
+ $('jobs').hidden=dialog==='Workers';$('east').hidden=dialog!=='Mechanical Munchies'
+ if(dialog==='Fleet'){fleetContent(s);return}
+ $('sign').hidden=true; $('focus-production').hidden=true
  let body=''
- if(dialog==='Fleet'){
-  const report=currentReport(s),c=report.contract
-  $('focus-production').hidden=!(report.focus.key||report.focus.build)
-  $('sign').disabled=!online
-  text('focus-production',report.focus.build?'Build '+types[report.focus.build].label:'Show affected site')
-  body='<div class="fleet-summary"><strong>'+c.loaded+' / '+c.total+'</strong><span>'+ (c.signed?'Your cargo allocated':'Cargo available if you sign')+'</span><small>'+s.delivered+' burgers loaded · '+c.earlier+' still owed to earlier signers</small></div><div class="fleet-info"><span>Flight '+s.fleet+' · '+$('clock').textContent+'</span><span>Credit '+s.me.credit+' · Debt '+s.me.debt+'</span></div>'
-  if(c.signed)body+='<p><b>'+ (c.remaining?c.remaining+' burgers still needed':'Contract cargo complete')+'</b> · signed for '+c.total+'</p>'
-  else if(c.canSign){$('sign').hidden=false;text('sign','Sign for '+c.total+' burgers');body+='<p>Sign to earn 2 credits now, 8 on completion; missed flight adds 5 debt.</p>'}
-  else body+='<p>Signing opens on the next flight.</p>'
-  body+='<section class="production-focus"><small>'+ (online?'Live production check':'Last known production check · offline')+'</small><b>'+report.focus.title+'</b><p>'+report.focus.detail+'</p></section><h3>Food chain</h3><div class="chain">'+report.rows.map(r=>'<div class="chain-row">'+icon(r.type)+'<div><b>'+types[r.type].label+'</b><small>'+stageLabel(r)+'</small></div><span>'+ (r.type==='port'?s.delivered+' loaded':r.output+' ready')+'</span></div>').join('')+'</div><p class="crew-summary">Bots: '+report.crew.hauling+' hauling · '+report.crew.building+' building · '+report.crew.idle+' idle</p>'
-  if(s.me.last)body+='<p>Last contract · '+s.me.last.filled+'/'+s.me.last.goal+'</p>'
-  if(s.log.length)body+='<h3>Recent flights</h3>'+s.log.map(f=>'<p>Flight '+f.fleet+' · '+f.shipped+' shipped</p>').join('')
- }else if(dialog==='Workers'){
+ if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
  }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch out to see the whole planet, and twist two fingers to rotate. Planet opens the global view with real NASA MOLA elevation, named Martian landmarks and fictional terraformed oceans and vegetation. Measured terrain has a progressive resolution of about 15 km down to 460 m near the equator. Agricultural plots and the playable district are authored future Mars, not measured landcover. Center returns to the factory. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if(dialogHTML!==body){$('copy').innerHTML=body;dialogHTML=body}
