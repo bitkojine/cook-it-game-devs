@@ -1,1 +1,18 @@
-{"name":"cook-it-game-devs","private":true,"type":"module","license":"MIT","scripts":{"build":"node build.mjs","test":"node build.mjs && node test.mjs","start":"node dev.mjs","dev":"node dev.mjs"},"dependencies":{"esbuild":"^0.25.12","three":"^0.180.0"}}
+{
+  "name": "mechanical-munchies",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node dev.mjs",
+    "build": "node build.mjs",
+    "test": "node --test --test-isolation=none tests/mars/*.mjs test.mjs",
+    "test:worker": "node --test tests/worker.mjs",
+    "dev": "node dev.mjs",
+    "test:surface": "node tests/surface.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "three": "^0.180.0"
+  }
+}
