@@ -12,3 +12,12 @@ Green has an isolated database. Never copy production player data into it or Gre
 5. Keep the prior saved version ID and content hash. On regression redeploy that exact version and verify production. Log symptom, root cause, impact, resolution and prevention. No bypasses.
 
 2026-12-24: v24 broke entry to the game. A genuine WebGL smoke reproduced the globe crash: the local worker-position function shadowed the imported Mars geographic position function in landmark projection. Corrected the name collision and added a browser-level release gate. The original iPhone symptom is consistent with this defect; the original device has not been independently instrumented.
+
+
+## v28 — 2026-12-24
+
+Actionable Fleet production report: actual contract quota and cargo allocation, six food chain stages, missing/blocked inputs and output congestion, focus/build actions, worker status and recent flights. Fleet DOM nodes stay mounted across polling/clock updates. [Benchmark baseline and raw captures](benchmarks/README.md).
+
+- Source: `2bcf4d7407e49a7a73174d8227c32978e3aaf2fd`; [GitHub CI](https://github.com/bitkojine/cook-it-game-devs/actions/runs/51654250444) passed both portrait and desktop: unit, Worker, surface and full browser smoke.
+- Green and Blue Worker archives matched SHA-256 `a61f1cd527e33ae00d3d685ec64767976dd8ca8147b920b498c1fada82be51d5`; served JS `2f04f0bcab173977c8dfb072529b7fe18701d55a3347dee452229de474eb5123`. Hosted HTML exactly matched Worker content before Cloudflare's injected script.
+- Green and live: real portrait Play/Fleet/Resume and stable-row assertions passed; full desktop native-resolution eight-scale zoom, loaded ~463 m NASA grid, Play/Fleet/Resume passed. Extended Green portrait zoom completed all eight scales, but the subsequent regional check stalled in cloud software Chromium; independently ran and passed core flow. Full portrait and desktop smoke also passed CI. No native iPhone FPS claim. Browser cleanup hung after some successful runs and was interrupted only after assertion PASS; the initial long portrait run was interrupted before PASS. No POST world mutations from smoke tests. Live Worker logs showed no errors on the post-release check.
