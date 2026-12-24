@@ -43,9 +43,12 @@ npm test
 npm run test:worker
 npm run test:surface
 node tests/release.mjs
+# In a separate terminal, while npm run dev is running:
+npx playwright install --with-deps chromium
+npm run test:smoke
 ```
 
-The last command checks the compiled Worker against the published version 24 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
+The release checksum command checks the compiled Worker against this release candidate. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
 
 | Source | Responsibility |
 | --- | --- |
@@ -66,11 +69,11 @@ For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `
 
 ### Release gate
 
-Every candidate must be deployed to an isolated green environment with its own test world, then pass the automated build, simulation, Worker and surface checks and actual GPU-enabled playtests on portrait iPhone and desktop. Test cold load, Play, factory visibility, controls, Resume, and return to orbit. An unavailable or failed device test blocks promotion. The production database and player identities stay on blue. Promote only the exact verified worker artifact and retain the prior release for rollback. Verify the served client hash and actual playability after promotion. HTTP health alone must never pass the release gate.
+Every candidate must be deployed to an isolated green environment with its own test world, then pass the automated build, simulation, Worker and surface checks and automated browser smoke tests with actual WebGL on portrait and desktop. Test cold load, Play, factory rendering, fleet interaction, Resume, and return to orbit. A failed or unavailable smoke test blocks promotion. The production database and player identities stay on blue. Promote only the exact verified worker artifact and retain the prior release for rollback. Verify the served client hash and actual playability after promotion. HTTP health alone must never pass the release gate.
 
 The current Sites host supports staged promotion and prior-version rollback, not a native atomic traffic switch. A true two-slot traffic switch requires separate hosting infrastructure.
 
-The source for version 24 corresponds to revision `d58623aec7c55f64e8cb27d98cf62fdcdc2b1479` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history. Public production was restored to version 23 on 2026-12-24; the version 24 source in this repository is not the currently deployed build.
+The 2026-12-24 hotfix corrects a name collision in landmark projection that crashed the globe before Play. The regression gate runs real browser rendering and interactions, not just HTTP status. See [RELEASES.md](RELEASES.md).
 
 Original code, procedural models, terrain and inline SVG artwork are available under the [MIT license](LICENSE). All graphics are generated from source. Three.js is distributed under [its MIT license](THREE-LICENSE). The esbuild build tool uses [MIT](ESBUILD-LICENSE). Preserve the applicable notices when redistributing. The package is marked private to prevent accidental npm publication. You can fork, modify, host and redistribute the game.
 

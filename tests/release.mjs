@@ -4,12 +4,12 @@ import assert from 'node:assert/strict'
 import worker from '../dist/server/index.js'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const expected={
- '/':'2f36372b2219df677a062753662834442cb413ddfe90fe8838dd2a059218830a',
- '/app.js':'eb44a8f7f26a5873a6a6ab893515ccd852873ee85fa6de2e3bb0a8f2aefa2a38'
+ '/':'70e095e766adbe915d405487650c8401c2bff23013788b9ce27235016477dfd8',
+ '/app.js':'303f942fa54b500d9ffa7349ba7e2b9132d16cb248a9fa3c0e829dc482bd3b3a'
 }
 for(const [path,hash] of Object.entries(expected)){
  const response=await worker.fetch(new Request('https://localhost'+path),{})
  assert.equal(digest(await response.text()),hash,path)
 }
-assert.equal(digest(readFileSync('dist/server/index.js')),'1db7fdf5e2ea0fa17ec868cc4967f50f20ecffe2d11535b852b8dd6ff1a300e9')
-console.log('Version 24 HTML, client and Worker match')
+assert.equal(digest(readFileSync('dist/server/index.js')),'62f0deac2a97259ec6acccfaf62d0f257aea684d1cfe5b76d21cfc6460cb9e2a')
+console.log('Hotfix HTML, client and Worker match')

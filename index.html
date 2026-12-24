@@ -83,6 +83,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 #start-menu button{pointer-events:auto;background:#f4c572;color:#152e35;width:min(100%,320px);min-height:54px;font-size:19px;border-radius:12px;font-weight:800;box-shadow:0 5px 24px #0005}
 #start-menu button:disabled{opacity:.7}
 #start-menu p{font-size:13px;margin:0;color:#dce7dc}
+#game-fatal{position:absolute;inset:0;z-index:20;background:#102732f5;display:grid;place-content:center;text-align:center;padding:24px;color:#fff;gap:12px}#game-fatal button{pointer-events:auto;background:#f4c572;color:#152e35;padding:12px;border-radius:10px;font-weight:700}
 #start-menu small{color:#b4ccc9;font-weight:500}
 .main-menu #start-menu{display:block}
 .main-menu header,.main-menu footer,.main-menu #maptools,.main-menu #planet-info,.landing header,.landing footer,.landing #maptools,.landing #planet-info,.landing #planet-labels,.main-menu #flag,.landing #flag{display:none!important}
@@ -103,7 +104,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 </nav>
 </header>
 <nav id="maptools" aria-label="Map controls"><button id="explore" class="card" aria-label="Explore Mars in first person">Explore</button><button id="planet" class="card" aria-label="View whole planet">Planet</button><button id="center" class="card" aria-label="Center map and reset rotation">Center</button><button id="menu" class="card" aria-label="Field guide">Guide</button><button id="return-menu" class="card" aria-label="Return to main menu">Menu</button></nav>
-<section id="start-menu" aria-label="Main menu"><div class="brand"><div class="kicker">Mars · The Last Harvest</div><h1>Mechanical<br>Munchies</h1></div><div class="menu-bottom"><p id="menu-status">Build a food empire on a living Mars.</p><button id="play">Play</button><small>Real Mars topography · NASA MOLA</small></div></section><div id="planet-labels" aria-hidden="true"></div><div id="planet-info"><strong>Mars · real topography</strong><span id="planet-coordinate"></span><br><span>NASA MOLA · ~15 km grid · fictional terraform</span><br><select id="planet-place" aria-label="Find a real Martian landmark"><option value="">Explore a landmark…</option></select><div id="scale-line"></div><span id="scale-label"></span> · <span>Gold marker: factory</span><br><a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html" target="_blank" rel="noopener noreferrer">Elevation data source</a></div><div id="flag" hidden></div><div id="toast" role="status" hidden></div>
+<section id="start-menu" aria-label="Main menu"><div class="brand"><div class="kicker">Mars · The Last Harvest</div><h1>Mechanical<br>Munchies</h1></div><div class="menu-bottom"><p id="menu-status" role="status">Loading Mars…</p><button id="play" disabled>Loading…</button><small>Real Mars topography · NASA MOLA</small></div></section><div id="planet-labels" aria-hidden="true"></div><div id="planet-info"><strong>Mars · real topography</strong><span id="planet-coordinate"></span><br><span>NASA MOLA · ~15 km grid · fictional terraform</span><br><select id="planet-place" aria-label="Find a real Martian landmark"><option value="">Explore a landmark…</option></select><div id="scale-line"></div><span id="scale-label"></span> · <span>Gold marker: factory</span><br><a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html" target="_blank" rel="noopener noreferrer">Elevation data source</a></div><div id="flag" hidden></div><div id="toast" role="status" hidden></div>
 <footer>
 <section id="actions" class="row card dark"><div class="grow"><small id="mode"></small><div id="detail">Connecting to the local planet…</div></div><button id="quick" hidden></button></section>
 <section class="card" id="bar"><nav id="tabs" aria-label="Build categories"></nav><nav id="slots" aria-label="Build options" hidden></nav></section>
@@ -111,4 +112,15 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 </footer>
 <dialog id="panel" class="card"><h2 id="title"></h2><div id="copy"></div><button hidden id="sign">Accept contract</button><button id="jobs">Worker assignments</button><button id="east">Visit east valley</button><button id="close">Close</button></dialog>
 <span id="crosshair" aria-hidden="true"></span><div id="pov" hidden><span id="walkhint-keys">WASD · Click to look · V to return</span><span id="walkhint-touch">Hold to walk · Drag the world to look</span><div id="walkpad" aria-label="Movement controls"><button data-walk="KeyW" aria-label="Walk forward">↑</button><button data-walk="KeyA" aria-label="Walk left">←</button><button data-walk="KeyS" aria-label="Walk backward">↓</button><button data-walk="KeyD" aria-label="Walk right">→</button></div><button id="exitpov">Return to map</button></div><div id="turn">Turn your phone upright to play</div>
-</main><script type="module" src="/app.js"></script></html>
+<section id="game-fatal" role="alert" hidden><h2>Game could not start</h2><p id="fatal-detail"></p><button id="fatal-retry">Reload game</button></section><noscript>Mechanical Munchies requires JavaScript to play.</noscript>
+</main><script>
+(()=>{const el=document.getElementById('game-fatal'),detail=document.getElementById('fatal-detail');let ready=false,failed=false;
+const report=(code,message)=>{if(failed)return;failed=true;detail.textContent=message+' ('+code+')';el.hidden=false;document.getElementById('play').disabled=true;console.error('Mechanical Munchies '+code)};
+window.addEventListener('mm-fatal',e=>report(e.detail.code,e.detail.message));
+window.addEventListener('error',e=>{if(e.target instanceof HTMLScriptElement)report('CLIENT_LOAD','The game files could not load. Check your connection and reload.');else if(e instanceof ErrorEvent)report('CLIENT_RUNTIME','The game stopped unexpectedly. Reload and report this error if it repeats.')},true);
+window.addEventListener('unhandledrejection',()=>report('CLIENT_RUNTIME','The game stopped unexpectedly. Reload and report this error if it repeats.'));
+window.addEventListener('mm-ready',()=>{if(failed)return;ready=true;document.getElementById('play').disabled=false});
+setTimeout(()=>{if(!ready)report('START_TIMEOUT','Mars did not finish loading. Reload and report this error if it repeats.')},30000);
+document.getElementById('fatal-retry').addEventListener('click',()=>location.reload());
+})();
+</script><script type="module" src="/app.js"></script></html>

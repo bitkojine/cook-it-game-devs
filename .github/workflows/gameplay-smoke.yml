@@ -1,0 +1,33 @@
+name: Gameplay smoke
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [portrait, desktop]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build && npm test && npm run test:worker && npm run test:surface
+      - name: Play a disposable world in real Chromium WebGL
+        env:
+          MUNCH_SMOKE_PROFILE: ${{ matrix.profile }}
+        run: |
+          npm run dev > /tmp/munch-dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8787/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8787/ >/dev/null
+          npm run test:smoke

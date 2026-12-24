@@ -15,7 +15,9 @@ function icon(key){
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
 const canvas=$('map')
 let view
-try{view=makeView(canvas)}catch(e){$('detail').textContent='This build needs WebGL 2. Open it in Safari or Chrome.';throw e}
+const fatal=(code,message)=>window.dispatchEvent(new CustomEvent('mm-fatal',{detail:{code,message}}))
+try{view=makeView(canvas)}catch(e){fatal('RENDERER_INIT','Unable to initialize the 3D renderer. This game requires an available WebGL 2 graphics context.');throw e}
+canvas.addEventListener('webglcontextlost',()=>fatal('RENDERER_LOST','The browser lost the graphics context. Reload to reconnect to the shared factory.'))
 let state,stamp=0,mode='inspect',cat='Food',marks=[],inspect,drag,waiting=false,online=false,toastTimer,dialog='',lastFleet
 const categories={Farm:['farm','garden'],Process:['grill','mill','oven','garage'],Route:['belt','road','remove'],Storage:['storage','port']}
 const occupied=k=>state?.structures[k]||state?.belts.find(l=>l.path.slice(1,-1).includes(k))
@@ -46,13 +48,13 @@ for(const name of Object.keys(categories)){
 }
 
 let operator=localStorage.getItem('mm.operator')
-let mainMenu=true,entering=false,descending=false
+let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
  mainMenu=true;entering=false;descending=false;view.menuPlanet()
  main.classList.add('main-menu');main.classList.remove('landing')
- text('play',operator?'Resume':'Play');play.disabled=false
- text('menu-status','Build a food empire on a living Mars.')
+ text('play',renderReady?(operator?'Resume':'Play'):'Loading…');play.disabled=!renderReady
+ text('menu-status',renderReady?'Build a food empire on a living Mars.':'Loading Mars…')
 }
 opening()
 play.onclick=()=>{
@@ -70,17 +72,18 @@ function startLanding(ms){
 async function sync(op){
  if(waiting||!operator||mainMenu&&!entering)return
  waiting=true
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000)
  try{
-  const res=await fetch('/world',{method:op?'POST':'GET',headers:{'Content-Type':'application/json','X-Player':operator},body:op?JSON.stringify(op):undefined,cache:'no-store'})
+  const res=await fetch('/world',{method:op?'POST':'GET',headers:{'Content-Type':'application/json','X-Player':operator},body:op?JSON.stringify(op):undefined,cache:'no-store',signal:controller.signal})
   if(res.status===202){if(mainMenu)text('menu-status','Catching up on factory production…');else notify('Catching up on production…');return}
-  if(!res.ok)throw Error('offline')
+  if(!res.ok)throw Error('HTTP '+res.status)
   state=await res.json();stamp=performance.now();online=true
   if(lastFleet&&lastFleet!==state.fleet)notify('Fleet launched · '+state.log[0].shipped+' burgers shipped')
   lastFleet=state.fleet
   if(state.error)notify(state.error)
   else if(op){choose('inspect');notify(op.action==='pledge'?'Manifest signed':'Work queued · '+op.cells.length+' site'+(op.cells.length===1?'':'s'))}
- }catch{online=false;if(mainMenu)text('menu-status','Connection interrupted. Retrying…');else notify('Reconnecting · check site before retrying')}
- finally{waiting=false;update()}
+ }catch(e){online=false;const why=e.name==='AbortError'?'Connection timed out':/^HTTP [0-9]{3}$/.test(e.message)?'World service '+e.message:'Connection interrupted'; console.warn('Mechanical Munchies world request: '+why);if(mainMenu)text('menu-status',why+'. Retrying…');else notify(why+' · reconnecting')}
+ finally{clearTimeout(timeout);waiting=false;update()}
 }
 let queued
 function submit(op){
@@ -292,7 +295,9 @@ function frame(ms){
   if(global&&mode!=='inspect')choose('inspect')
   if(global){refreshGeography();const scale=view.planetScale();text('scale-label',scale.label);$('scale-line').style.width=scale.pixels+'px'}
   if(mainMenu||descending){
-   view.render(state,0,[],false,ms/1000);requestAnimationFrame(frame);return
+   view.render(state,0,[],false,ms/1000)
+   if(!renderReady){renderReady=true; opening();window.dispatchEvent(new Event('mm-ready'))}
+   requestAnimationFrame(frame);return
   }
   if(ms-last>200){last=ms;update()}
   const focus=marks[0]||inspect

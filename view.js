@@ -8,7 +8,7 @@ import {buildingModel} from './building-model.mjs'
 import {visible,sample,top} from './surface.js'
 import {makePlanetOverview} from './planet-overview.js'
 import {localPlanetCamera,planetCamera,planetScreen,planetGesture,localReturn,maxMetresPerPixel,scaleLabel} from './planet-camera.js'
-import {position} from './mars/planet.mjs'
+import {position as marsPosition} from './mars/planet.mjs'
 import {coordinates,elevation,MOLA_GRID_METRES} from './mars/mola.mjs'
 import {landmarks} from './mars/landmarks.mjs'
 import {MAP_TILT,MAP_HOME_ANGLE,wrapAngle,mapScale,mapScreen,mapGround,mapGesture} from './map-camera.js'
@@ -142,13 +142,13 @@ export function makeView(canvas){
  function focusLandmark(i){
   if(walking||menuMode||descent||!landmarks[i])return
   const l=landmarks[i]
-  planet=planetCamera(position(l.lat,l.lon),0,l.km*1000/Math.min(w,h))
+  planet=planetCamera(marsPosition(l.lat,l.lon),0,l.km*1000/Math.min(w,h))
  }
  function planetDetails(){
   if(!planet)return null
   const {lat,lon}=coordinates(planet.up)
   return {lat,lon,height:Math.round(elevation(lat,lon)),resolution:MOLA_GRID_METRES,
-   labels:landmarks.map((l,i)=>({i,name:l.name,xy:planetScreen(planet,w,h,position(l.lat,l.lon)),km:l.km})).filter(l=>l.xy&&l.xy[0]>=45&&l.xy[0]<=w-45&&l.xy[1]>=h*.15&&l.xy[1]<=h*.78&&l.km*1000/planet.mpp>8)}
+   labels:landmarks.map((l,i)=>({i,name:l.name,xy:planetScreen(planet,w,h,marsPosition(l.lat,l.lon)),km:l.km})).filter(l=>l.xy&&l.xy[0]>=45&&l.xy[0]<=w-45&&l.xy[1]>=h*.15&&l.xy[1]<=h*.78&&l.km*1000/planet.mpp>8)}
  }
  function planetMove(dx,dy,factor,turn,x,y){
   planet=planetGesture(planet,w,h,{dx,dy,factor,turn,x,y})
