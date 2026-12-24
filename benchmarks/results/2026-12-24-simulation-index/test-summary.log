@@ -1,0 +1,9 @@
+ npm-test.log:ℹ tests 86
+ npm-test.log:ℹ pass 86
+ npm-test.log:ℹ fail 0
+ worker-test.log:ℹ tests 1
+ worker-test.log:ℹ pass 1
+ worker-test.log:ℹ fail 0
+ surface-test.log:{ frames: 105, trees: 114032 }
+ surface-test.log:60 camera coverage checks passed
+ surface-test.log:72 rotated camera coverage checks passed

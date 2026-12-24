@@ -1,0 +1,13 @@
+✔ pre-index replay equivalence: contended cargo reservations and idle bots (49.481569ms)
+✔ pre-index replay equivalence: construction, conveyor, road and dismantling (77.499143ms)
+✔ pre-index replay equivalence: competing fleet contracts and deadlines (121.50507ms)
+✔ pre-index replay equivalence: fully idle factory with saturated or missing destinations (4.812405ms)
+✔ pre-index replay equivalence: large factory offline catch-up and repeated save reload (778.51054ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1849.149264

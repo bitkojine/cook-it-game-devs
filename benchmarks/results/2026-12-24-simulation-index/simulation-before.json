@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "kind": "simulation",
+  "at": "2026-12-24T20:05:31.426Z",
+  "node": "v24.24.0",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "logicalCPUs": 9,
+  "ramMB": 9967,
+  "sourceCommit": "2b649f63715ae4d134a6501c55ee8c4f2b15605e",
+  "note": "Local deterministic simulation and Node/SQLite adapter. Not a Cloudflare D1 capacity or real-device GPU test.",
+  "result": [
+    {
+      "extraStructures": 0,
+      "structures": 10,
+      "workers": 4,
+      "secondsPerTrial": 180,
+      "elapsedMs": {
+        "n": 5,
+        "min": 14.536,
+        "p50": 34.211,
+        "p95": 51.496,
+        "p99": 51.496,
+        "max": 51.496,
+        "mean": 33.393
+      },
+      "simSecondsPerWallSecond": 5261.5,
+      "catchup600Ms": 74.3,
+      "stateBytes": 1969,
+      "shippedPerTrial": [
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "rssMB": 70.8
+    },
+    {
+      "extraStructures": 16,
+      "structures": 26,
+      "workers": 8,
+      "secondsPerTrial": 180,
+      "elapsedMs": {
+        "n": 5,
+        "min": 14.404,
+        "p50": 59.436,
+        "p95": 174.702,
+        "p99": 174.702,
+        "max": 174.702,
+        "mean": 72.833
+      },
+      "simSecondsPerWallSecond": 3028.5,
+      "catchup600Ms": 40.3,
+      "stateBytes": 3685,
+      "shippedPerTrial": [
+        23,
+        23,
+        23,
+        23,
+        23
+      ],
+      "rssMB": 76.4
+    },
+    {
+      "extraStructures": 48,
+      "structures": 58,
+      "workers": 16,
+      "secondsPerTrial": 180,
+      "elapsedMs": {
+        "n": 5,
+        "min": 71.454,
+        "p50": 93.355,
+        "p95": 102.89,
+        "p99": 102.89,
+        "max": 102.89,
+        "mean": 90.781
+      },
+      "simSecondsPerWallSecond": 1928.1,
+      "catchup600Ms": 413.7,
+      "stateBytes": 7514,
+      "shippedPerTrial": [
+        36,
+        36,
+        36,
+        36,
+        36
+      ],
+      "rssMB": 80.6
+    },
+    {
+      "extraStructures": 96,
+      "structures": 106,
+      "workers": 28,
+      "secondsPerTrial": 180,
+      "elapsedMs": {
+        "n": 5,
+        "min": 383.076,
+        "p50": 419.206,
+        "p95": 573.934,
+        "p99": 573.934,
+        "max": 573.934,
+        "mean": 465.309
+      },
+      "simSecondsPerWallSecond": 429.4,
+      "catchup600Ms": 1501.4,
+      "stateBytes": 12933,
+      "shippedPerTrial": [
+        45,
+        45,
+        45,
+        45,
+        45
+      ],
+      "rssMB": 89.3
+    }
+  ]
+}

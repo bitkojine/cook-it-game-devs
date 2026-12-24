@@ -65,35 +65,73 @@ function move(s,w,job,path){
  for(let i=1;i<path.length;i++)job.times.push(job.times.at(-1)+cost(s,path[i-1],path[i]))
  job.arrive=job.times.at(-1);job.finish=job.arrive+(job.work||1);w.job=job
 }
-function assign(s,w){
+// Assignment runs only after all completions and production for this tick.
+// Index the stable topology and existing cargo reservations once, then update
+// those reservations in worker order as each idle bot takes a new job.
+function assignmentIndex(s){
+ const list=Object.entries(s.structures),outgoing=new Set(s.belts.map(l=>l.path[0]))
+ const picked=new Map(),reserved=new Map(),byItem=new Map()
+ function reserve(k,item){
+  let items=reserved.get(k)
+  if(!items)reserved.set(k,items=new Map())
+  items.set(item,(items.get(item)||0)+1)
+ }
+ for(const w of s.workers)if(w.job){
+  const j=w.job;reserve(j.to,j.item)
+  if(j.kind==='pickup')picked.set(j.from,(picked.get(j.from)||0)+1)
+ }
+ for(const l of s.belts)for(const i of l.items)reserve(l.path.at(-1),i.item)
+ function consumers(item){
+  if(!byItem.has(item)){
+   const targets=new Map()
+   for(const [k,dst] of list){
+    const f=slot(dst,item)
+    if(f)targets.set(k,{k,type:dst.type,count:dst[f]+(reserved.get(k)?.get(item)||0),capacity:capacity(dst.type),adjust:item==='burger'?-2:dst.type==='storage'?8:0})
+   }
+   byItem.set(item,targets)
+  }
+  return byItem.get(item)
+ }
+ const sources=[]
+ for(const [k,src] of list){
+  const remaining=src.output-(picked.get(k)||0)
+  if(!src.output||src.removing||outgoing.has(k)||remaining<=0)continue
+  const item=types[src.type].output,targets=[]
+  for(const dst of consumers(item).values())if(dst.type!==src.type&&dst.count<dst.capacity)targets.push({dst,distance:distance(k,dst.k)})
+  if(targets.length)sources.push({k,item,remaining,targets})
+ }
+ return {sources,reserveJob(j){
+  const dst=byItem.get(j.item)?.get(j.to)
+  if(dst)dst.count++
+ }}
+}
+function assign(s,w,index){
  const plan=s.plans.find(p=>!p.bot)
  if(plan){
   const path=route(s,w.k,plan.k)
   if(path){
    plan.bot=w.id
    move(s,w,{kind:plan.remove?'remove':'build',to:plan.k,work:plan.type==='road'?1:Math.ceil((plan.remove?fleet.DISMANTLE_MS:fleet.BUILD_MS)/1000)},path)
+   index?.reserveJob(w.job)
    return
   }
  }
- const list=Object.entries(s.structures)
- let best
- for(const [a,src] of list){
-  if(!src.output||src.removing||s.belts.some(l=>l.path[0]===a))continue
-  const item=types[src.type].output
-  const assigned=s.workers.filter(v=>v.job?.kind==='pickup'&&v.job.from===a).length
-  if(assigned>=src.output)continue
-  for(const [b,dst] of list){
-   const f=slot(dst,item)
-   if(!f||src.type===dst.type)continue
-   const count=dst[f]+incoming(s,b,item)
-   if(count>=capacity(dst.type))continue
-   const priority=distance(w.k,a)+distance(a,b)+count*2+(item==='burger'?-2:dst.type==='storage'?8:0)
-   if(!best||priority<best.priority)best={priority,from:a,to:b,item}
+ let best,source
+ for(const src of index.sources){
+  if(src.remaining<=0)continue
+  const firstLeg=distance(w.k,src.k)
+  for(const {dst,distance:secondLeg} of src.targets){
+   if(dst.count>=dst.capacity)continue
+   const priority=firstLeg+secondLeg+dst.count*2+dst.adjust
+   if(!best||priority<best.priority){best={priority,from:src.k,to:dst.k,item:src.item};source=src}
   }
  }
  if(best){
   const path=route(s,w.k,best.from)
-  if(path)move(s,w,{...best,kind:'pickup'},path)
+  if(path){
+   move(s,w,{...best,kind:'pickup'},path)
+   source.remaining--;index.reserveJob(w.job)
+  }
  }
 }
 function complete(s,w){
@@ -170,7 +208,8 @@ function step(s){
   if(i>=0)s.workers.splice(i,1)
   else if(!s.workers.at(-1).job)s.workers.pop()
  }
- for(let i=0;i<Math.min(total,s.workers.length);i++)if(!s.workers[i].job)assign(s,s.workers[i])
+ let assignments
+ for(let i=0;i<Math.min(total,s.workers.length);i++)if(!s.workers[i].job)assign(s,s.workers[i],assignments??=assignmentIndex(s))
 
 }
 export function advance(s,now){

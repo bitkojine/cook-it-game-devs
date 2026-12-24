@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "at": "2026-12-24T20:07:45.734Z",
+  "node": "v24.24.0",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "logicalCPUs": 9,
+  "referenceCommit": "2b649f63715ae4d134a6501c55ee8c4f2b15605e",
+  "note": "Alternating order, warmed-up, 5 matched trials per size on local Node only. Not a hosted D1/Worker CPU benchmark.",
+  "fixtures": [
+    {
+      "extraStructures": 0,
+      "structures": 10,
+      "workers": 4,
+      "secondsPerTrial": 600,
+      "trials": 5,
+      "beforeMedianMs": 23.041,
+      "afterMedianMs": 20.722,
+      "speedup": 1.11,
+      "bytes": 1969,
+      "raw": [
+        {
+          "trial": 1,
+          "beforeMs": 24.773,
+          "beforeDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f",
+          "afterMs": 53.104,
+          "afterDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f"
+        },
+        {
+          "trial": 2,
+          "afterMs": 20.722,
+          "afterDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f",
+          "beforeMs": 23.041,
+          "beforeDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f"
+        },
+        {
+          "trial": 3,
+          "beforeMs": 24.165,
+          "beforeDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f",
+          "afterMs": 20.076,
+          "afterDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f"
+        },
+        {
+          "trial": 4,
+          "afterMs": 28.491,
+          "afterDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f",
+          "beforeMs": 16.589,
+          "beforeDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f"
+        },
+        {
+          "trial": 5,
+          "beforeMs": 20.108,
+          "beforeDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f",
+          "afterMs": 13.898,
+          "afterDigest": "63c1de1686900a97c462f6cbc1d2af1e4f343d3ca5728085657d2a6acbf1f76f"
+        }
+      ]
+    },
+    {
+      "extraStructures": 16,
+      "structures": 26,
+      "workers": 8,
+      "secondsPerTrial": 600,
+      "trials": 5,
+      "beforeMedianMs": 37.774,
+      "afterMedianMs": 24.613,
+      "speedup": 1.53,
+      "bytes": 3685,
+      "raw": [
+        {
+          "trial": 1,
+          "beforeMs": 95.861,
+          "beforeDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6",
+          "afterMs": 37.874,
+          "afterDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6"
+        },
+        {
+          "trial": 2,
+          "afterMs": 31.197,
+          "afterDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6",
+          "beforeMs": 48.963,
+          "beforeDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6"
+        },
+        {
+          "trial": 3,
+          "beforeMs": 27.42,
+          "beforeDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6",
+          "afterMs": 18.085,
+          "afterDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6"
+        },
+        {
+          "trial": 4,
+          "afterMs": 24.613,
+          "afterDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6",
+          "beforeMs": 37.774,
+          "beforeDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6"
+        },
+        {
+          "trial": 5,
+          "beforeMs": 35.884,
+          "beforeDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6",
+          "afterMs": 17.688,
+          "afterDigest": "c039a4fcfa929374c4d0806870f5ae3351b0905fa978527a234606aeaa6a90e6"
+        }
+      ]
+    },
+    {
+      "extraStructures": 48,
+      "structures": 58,
+      "workers": 16,
+      "secondsPerTrial": 600,
+      "trials": 5,
+      "beforeMedianMs": 205.929,
+      "afterMedianMs": 61.043,
+      "speedup": 3.37,
+      "bytes": 7514,
+      "raw": [
+        {
+          "trial": 1,
+          "beforeMs": 271.979,
+          "beforeDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3",
+          "afterMs": 61.043,
+          "afterDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3"
+        },
+        {
+          "trial": 2,
+          "afterMs": 114.466,
+          "afterDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3",
+          "beforeMs": 250.747,
+          "beforeDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3"
+        },
+        {
+          "trial": 3,
+          "beforeMs": 205.929,
+          "beforeDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3",
+          "afterMs": 59.705,
+          "afterDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3"
+        },
+        {
+          "trial": 4,
+          "afterMs": 96.749,
+          "afterDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3",
+          "beforeMs": 184.562,
+          "beforeDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3"
+        },
+        {
+          "trial": 5,
+          "beforeMs": 171.182,
+          "beforeDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3",
+          "afterMs": 52.465,
+          "afterDigest": "7d333ce44c20983d44362780e0e36f623480db09d65a681977daba9c6357d4e3"
+        }
+      ]
+    },
+    {
+      "extraStructures": 96,
+      "structures": 106,
+      "workers": 28,
+      "secondsPerTrial": 600,
+      "trials": 5,
+      "beforeMedianMs": 3595.674,
+      "afterMedianMs": 362.245,
+      "speedup": 9.93,
+      "bytes": 12933,
+      "raw": [
+        {
+          "trial": 1,
+          "beforeMs": 2762.811,
+          "beforeDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7",
+          "afterMs": 362.245,
+          "afterDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7"
+        },
+        {
+          "trial": 2,
+          "afterMs": 362.928,
+          "afterDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7",
+          "beforeMs": 3639.436,
+          "beforeDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7"
+        },
+        {
+          "trial": 3,
+          "beforeMs": 3595.674,
+          "beforeDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7",
+          "afterMs": 245.677,
+          "afterDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7"
+        },
+        {
+          "trial": 4,
+          "afterMs": 337.875,
+          "afterDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7",
+          "beforeMs": 3583.699,
+          "beforeDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7"
+        },
+        {
+          "trial": 5,
+          "beforeMs": 4668.576,
+          "beforeDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7",
+          "afterMs": 488.131,
+          "afterDigest": "48f990c89ef43adc0d8a25cf66345fd83457c7468111d782343ed0a55238fdc7"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "before.cpuprofile": {
+    "samples": 4199,
+    "top": [
+      {
+        "functionName": "assign",
+        "file": "sim.mjs",
+        "line": 68,
+        "sampledMs": 2377.9
+      },
+      {
+        "functionName": "step",
+        "file": "sim.mjs",
+        "line": 145,
+        "sampledMs": 1678.4
+      },
+      {
+        "functionName": "route",
+        "file": "sim.mjs",
+        "line": 40,
+        "sampledMs": 469.5
+      },
+      {
+        "functionName": "(garbage collector)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 371.2
+      },
+      {
+        "functionName": "inputSlot",
+        "file": "construction.mjs",
+        "line": 5,
+        "sampledMs": 334.3
+      },
+      {
+        "functionName": "compileSourceTextModule",
+        "file": "utils",
+        "line": 317,
+        "sampledMs": 264
+      },
+      {
+        "functionName": "compileForInternalLoader",
+        "file": "realm",
+        "line": 383,
+        "sampledMs": 132.8
+      },
+      {
+        "functionName": "",
+        "file": "benchmark.mjs",
+        "line": 1,
+        "sampledMs": 101.2
+      },
+      {
+        "functionName": "decode",
+        "file": "mola.mjs",
+        "line": 10,
+        "sampledMs": 91.2
+      },
+      {
+        "functionName": "cost",
+        "file": "sim.mjs",
+        "line": 35,
+        "sampledMs": 73.4
+      },
+      {
+        "functionName": "__require",
+        "file": "undici",
+        "line": 5,
+        "sampledMs": 72.9
+      },
+      {
+        "functionName": "complete",
+        "file": "sim.mjs",
+        "line": 99,
+        "sampledMs": 67.3
+      },
+      {
+        "functionName": "(program)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 65.9
+      },
+      {
+        "functionName": "",
+        "file": "sim.mjs",
+        "line": 20,
+        "sampledMs": 61.5
+      },
+      {
+        "functionName": "",
+        "file": "world.mjs",
+        "line": 1,
+        "sampledMs": 50.6
+      },
+      {
+        "functionName": "atob",
+        "file": "node:buffer",
+        "line": 1410,
+        "sampledMs": 39.3
+      },
+      {
+        "functionName": "advance",
+        "file": "sim.mjs",
+        "line": 176,
+        "sampledMs": 29.8
+      },
+      {
+        "functionName": "read",
+        "file": "",
+        "line": 0,
+        "sampledMs": 29.4
+      },
+      {
+        "functionName": "internalBinding",
+        "file": "realm",
+        "line": 182,
+        "sampledMs": 28.5
+      },
+      {
+        "functionName": "decodeUTF8",
+        "file": "",
+        "line": 0,
+        "sampledMs": 28
+      }
+    ]
+  },
+  "after-index.cpuprofile": {
+    "samples": 2170,
+    "top": [
+      {
+        "functionName": "route",
+        "file": "sim.mjs",
+        "line": 40,
+        "sampledMs": 682
+      },
+      {
+        "functionName": "assignmentIndex",
+        "file": "sim.mjs",
+        "line": 71,
+        "sampledMs": 400
+      },
+      {
+        "functionName": "step",
+        "file": "sim.mjs",
+        "line": 183,
+        "sampledMs": 342.6
+      },
+      {
+        "functionName": "(garbage collector)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 232.2
+      },
+      {
+        "functionName": "assign",
+        "file": "sim.mjs",
+        "line": 108,
+        "sampledMs": 202.5
+      },
+      {
+        "functionName": "compileSourceTextModule",
+        "file": "utils",
+        "line": 317,
+        "sampledMs": 195.1
+      },
+      {
+        "functionName": "consumers",
+        "file": "sim.mjs",
+        "line": 84,
+        "sampledMs": 173.1
+      },
+      {
+        "functionName": "cost",
+        "file": "sim.mjs",
+        "line": 35,
+        "sampledMs": 124.9
+      },
+      {
+        "functionName": "complete",
+        "file": "sim.mjs",
+        "line": 137,
+        "sampledMs": 100.2
+      },
+      {
+        "functionName": "__require",
+        "file": "undici",
+        "line": 5,
+        "sampledMs": 80.3
+      },
+      {
+        "functionName": "compileForInternalLoader",
+        "file": "realm",
+        "line": 383,
+        "sampledMs": 79.7
+      },
+      {
+        "functionName": "reserve",
+        "file": "sim.mjs",
+        "line": 74,
+        "sampledMs": 49
+      },
+      {
+        "functionName": "advance",
+        "file": "sim.mjs",
+        "line": 215,
+        "sampledMs": 48.7
+      },
+      {
+        "functionName": "decode",
+        "file": "mola.mjs",
+        "line": 10,
+        "sampledMs": 43.7
+      },
+      {
+        "functionName": "",
+        "file": "world.mjs",
+        "line": 1,
+        "sampledMs": 40.5
+      },
+      {
+        "functionName": "inputSlot",
+        "file": "construction.mjs",
+        "line": 5,
+        "sampledMs": 30.1
+      },
+      {
+        "functionName": "(program)",
+        "file": "",
+        "line": 0,
+        "sampledMs": 29.8
+      },
+      {
+        "functionName": "move",
+        "file": "sim.mjs",
+        "line": 63,
+        "sampledMs": 27.2
+      },
+      {
+        "functionName": "decodeUTF8",
+        "file": "",
+        "line": 0,
+        "sampledMs": 26
+      },
+      {
+        "functionName": "read",
+        "file": "",
+        "line": 0,
+        "sampledMs": 20.8
+      }
+    ]
+  }
+}
