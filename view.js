@@ -1,6 +1,8 @@
-import {spawnWalk,walk,look} from './walking.js'
+import {spawnWalk,walk,look,ground} from './walking.js'
 import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
+import {checkPlan} from './construction.mjs'
+import {cliffFaces,roadStripeLength} from './visual-geometry.mjs'
 import {visible,anchor} from './surface.js'
 import * as T from 'three'
 import {terrain,keys,types,spacing,dirs} from './world.mjs'
@@ -21,7 +23,7 @@ export function makeView(canvas){
  Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:.1,far:180})
  sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.045;sun.shadow.bias=-.00032
  scene.add(sun,new T.HemisphereLight(0xfff6eb,0xb6c1ec,1.66))
- const shapes={grass:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),b:new T.BoxGeometry(),c:new T.CylinderGeometry(1,1,1,12),o:new T.IcosahedronGeometry(1,0),h:new T.CylinderGeometry(1,1,1,6),ring:new T.RingGeometry(.94,1,6,1,Math.PI/6)}
+ const shapes={grass:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),wall:new T.PlaneGeometry(1,1),b:new T.BoxGeometry(),c:new T.CylinderGeometry(1,1,1,12),o:new T.IcosahedronGeometry(1,0),h:new T.CylinderGeometry(1,1,1,6),ring:new T.RingGeometry(.94,1,6,1,Math.PI/6)}
  const lit=new T.MeshLambertMaterial()
  const glow=new T.MeshBasicMaterial({side:T.DoubleSide})
  const obj=new T.Object3D(),color=new T.Color()
@@ -60,13 +62,14 @@ export function makeView(canvas){
   const {columns,props}=walking?visible(walking.x,walking.z,56,56,1,0):visible(cx,cz,w/scale/2,extent,cos,sin)
   fixed.reset();floor.reset()
   water.update(columns,p)
-  for(const {tint,x,z,y,east,south,water:wet} of columns){
+  for(const column of columns){
+   const {tint,x,z,y,water:wet}=column
    if(wet)continue
-   floor.put('grass',tint,x,y,z,1.001,1,1.001)
-   const low=Math.min(east,south)
-   if(low>=y)continue
-   floor.put('b',[0xcb6231,0xe57940,0xb75532,0xc65827][Math.abs(x*7+z)%4],x,(y+low)/2-.015,z,1,y-low+.01,1)
-   floor.put('b',y>1?0xf69950:0x719f3c,x,y-.34,z,1.005,.63,1.005)
+   floor.put('grass',tint,x,y,z,1,1,1)
+   for(const face of cliffFaces(column)){
+    const col=face.cap?(y>1?0xf69950:0x719f3c):[0xcb6231,0xe57940,0xb75532,0xc65827][Math.abs(x*7+z)%4]
+    floor.put('wall',col,face.x,face.y,face.z,1,face.height,1,face.yaw)
+   }
   }
   for(const {k,x,z,h,forest,water:wet} of props){
    if(wet)continue
@@ -106,7 +109,7 @@ export function makeView(canvas){
    }
    if(t==='road'){
     part('h',0xe8c480,0,.045,0,3.43,.09,3.43)
-    for(let i=-2;i<=2;i++)box(0xd6ac6c,i,.102,0,.12,.03,4.2)
+    for(let i=-2;i<=2;i++)box(0xd6ac6c,i,.102,0,.12,.03,roadStripeLength(i))
     continue
    }
    if(t==='farm'||t==='garden'){
@@ -274,11 +277,19 @@ export function makeView(canvas){
   const p=live.put,t=time%10000
   function mark(k,col,y=.16){
    const v=terrain[k]
-   p('ring',col,v.x,v.h+y,v.z,3.39,3.39,1,0,0,-Math.PI/2,true)
+   // Project each short edge segment onto the actual metre-height terrain.
+   for(let i=0;i<6;i++){
+    const a=Math.PI/6+i*Math.PI/3,b=a+Math.PI/3
+    const ax=v.x+3.19*Math.cos(a),az=v.z+3.19*Math.sin(a),bx=v.x+3.19*Math.cos(b),bz=v.z+3.19*Math.sin(b)
+    for(let n=0;n<8;n++){
+     const f=(n+.5)/8,x=ax+(bx-ax)*f,z=az+(bz-az)*f
+     p('b',col,x,ground(x,z)+y,z,3.19/8,.035,.16,Math.atan2(az-bz,bx-ax),0,0,true)
+    }
+   }
   }
   if(building)for(const k of keys){
    const v=terrain[k]
-   if(!v.water&&Math.abs(v.x-cx)<extent&&Math.abs(v.z-cz)<extent&&!s.structures[k])mark(k,0xb1d872,.075)
+   if(!v.water&&Math.abs(v.x-cx)<extent&&Math.abs(v.z-cz)<extent&&!s.structures[k])p('ring',0xb1d872,v.x,v.h+.075,v.z,3.05,3.05,1,0,0,-Math.PI/2,true)
   }
   for(const [k,b] of Object.entries(s.structures)){
    const {x,h,z}=terrain[k]
@@ -301,7 +312,7 @@ export function makeView(canvas){
     p('b',white,x+(i%2?.96:-1.21)+u*1.35,h+5.62+u*3,z-.78,r,r,r,t*.42)
    }
    if(b.type==='port'){
-    const f=Math.max(0,5-(s.due-time)),y=h+1.34+f*f*1.6
+    const f=Math.max(0,Math.min(5,5-(s.due-time))),y=h+1.34+f*f*1.6
     p('c',orange,x,y,z,1,.61,1)
     p('c',white,x,y+1.52,z,1.18,2.72,1.18)
     p('c',orange,x,y+3.09,z,.92,.6,.92);p('c',orange,x,y+3.65,z,.59,.61,.59)
@@ -321,18 +332,17 @@ export function makeView(canvas){
    mark(plan.k,plan.remove?0xff483a:0xfff189)
    if(!plan.remove)for(const a of [-2,2])for(const b of [-2,2])p('b',gold,v.x+a,v.h+.88,v.z+b,.18,1.76,.18)
   }
+  const blocked=building&&marks.length&&!!checkPlan(s,{action:building==='remove'?'remove':'build',type:building,cells:marks}).error
   for(const k of marks){
-   mark(k,building==='remove'?0xff6134:0xafffa1,.24)
-   if(!building||['remove','belt','road'].includes(building))continue
+   mark(k,blocked||building==='remove'?0xff6134:0xafffa1,.24)
+   if(blocked||!building||['remove','belt','road'].includes(building))continue
    const v=terrain[k],height=['farm','garden'].includes(building)?1.5:3.8
    const edge=(x,y,z,a,b,c)=>p('b',0xbaffb5,v.x+x,v.h+y,v.z+z,a,b,c,0,0,0,true)
    for(const a of [-2,2]){
     for(const b of [-2,2])edge(a,height/2,b,.11,height,.11)
-    for(const y of [.24,height]){edge(a,y,0,.12,.12,4);edge(0,y,a,4,.12,.12)}
+    for(const y of [.24,height]){edge(a,y,0,.12,.12,3.88);edge(0,y,a,3.88,.12,.12)}
    }
-   p('b',0x2adb69,v.x,v.h+height/2,v.z,3.93,height,3.93)
    edge(0,1,2.04,1.8,1.4,.11)
-   if(building==='grill')p('c',0x49ff86,v.x,v.h+height+.51,v.z,1.49,1,1.49)
   }
   for(const w of s.workers){
    const j=w.job,pos=position(w,time),moving=j&&time<j.arrive
@@ -340,9 +350,9 @@ export function makeView(canvas){
    const phase=t*12+w.id,accent=[gold,orange,0x46d5d9][w.id%3]
    const dx=Math.cos(w.id*2.4),dz=Math.sin(w.id*2.4)
    const offset=2.33
-   const x=pos.x+dx*offset,z=pos.z+offset*.86+dz*.4,y=pos.h+.17+Math.abs(Math.sin(phase))*(moving?.13:.018)
+   const x=pos.x+dx*offset,z=pos.z+offset*.86+dz*.4,base=ground(x,z),y=base+Math.abs(Math.sin(phase))*(moving?.07:.012)
    const box=(col,a,b,c,...size)=>p('b',col,x+a,y+b,z+c,...size)
-   p('c',0x4c7538,x,pos.h+.065,z,.85,.08,.66)
+   p('c',0x4c7538,x,base+.065,z,.85,.08,.66)
    box(white,0,.98,0,1.13,1.1,.94)
    box(white,0,1.67,0,1.48,.98,1.18)
    box(shade,0,1.66,.58,1.31,.72,.21)

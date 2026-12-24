@@ -27,9 +27,9 @@ function block(bx,bz){
   const t=sample(x,z)
   if(x===Math.round(t.x)&&z===Math.round(t.z))props.push(t)
 
-  const y=top(t),east=top(sample(x+1,z)),south=top(sample(x,z+1))
+  const y=top(t),east=top(sample(x+1,z)),south=top(sample(x,z+1)),west=top(sample(x-1,z)),north=top(sample(x,z-1))
   const shades=t.rich?[0x70ac48,0x77b04d,0x71aa48]:[0x91c652,0x94c955,0x98c957]
-  columns.push({x,z,y,east,south,water:t.water,stream:t.stream,tint:shades[Math.floor(hash(x,z,38)*3)]})
+  columns.push({x,z,y,east,south,west,north,water:t.water,stream:t.stream,tint:shades[Math.floor(hash(x,z,38)*3)]})
  }
  const result={columns,props}
  blocks.set(k,result)

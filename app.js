@@ -275,7 +275,9 @@ function frame(ms){
   $('flag').hidden=firstPerson||!flag
   if(flag&&!firstPerson){
    const [x,y]=view.screen(flag,state.structures[flag]||mode==='grill'?6.4:1.7)
-   $('flag').style.left=x+'px';$('flag').style.top=y+'px'
+   const flagEl=$('flag'),r=canvas.getBoundingClientRect()
+   flagEl.hidden=x<flagEl.offsetWidth/2+5||x>r.width-flagEl.offsetWidth/2-5||y<flagEl.offsetHeight+5||y>r.height
+   flagEl.style.left=x+'px';flagEl.style.top=y+'px'
    text('flag',focus?(state.structures[flag]?name(flag):mode==='inspect'?'Land':types[mode]?.label):'Rich soil')
   }
   if(firstPerson)view.advance(walkInput.active(),dt,state)

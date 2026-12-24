@@ -1,5 +1,6 @@
 import {sample,top} from './surface.js'
 import {terrain} from './world.mjs'
+import {intersectsBuilding} from './visual-geometry.mjs'
 
 export const EYE_HEIGHT=1.65, WALK_SPEED=4.2, MAX_STEP=1.01
 const radius=.32, bounds={minX:-65,maxX:80,minZ:-62,maxZ:62}
@@ -14,7 +15,7 @@ export function walkable(x,z,structures={},fromHeight=null){
  if(fromHeight!==null&&Math.abs(h-fromHeight)>MAX_STEP)return false
  for(const [key,b] of Object.entries(structures)){
   if(b.type==='road')continue
-  const v=terrain[key];if(v&&Math.abs(x-v.x)<2.45+radius&&Math.abs(z-v.z)<2.45+radius)return false
+  const v=terrain[key];if(v&&intersectsBuilding(x,z,v,b.type,radius))return false
  }
  return true
 }
