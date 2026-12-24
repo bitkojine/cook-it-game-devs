@@ -54,6 +54,11 @@ nav,.row{display:flex;align-items:center;gap:8px}
 #toast{position:absolute;top:39%;left:50%;transform:translateX(-50%);padding:9px 13px;width:max-content;max-width:85%;color:white;background:#193544ed;border-radius:9px;text-align:center;pointer-events:none;z-index:4}
 dialog{width:min(92%,390px);max-height:82dvh;padding:20px;color:var(--ink);font-weight:500;line-height:1.48;border-radius:12px}
 dialog::backdrop{background:#142c3db3}dialog button{width:100%;margin-top:8px}
+.fleet-summary{display:grid;grid-template-columns:1fr;gap:2px;background:#dcebdd;padding:12px;border-radius:10px;color:#24563f}
+.fleet-summary strong{font-size:28px;line-height:1.05;font-variant-numeric:tabular-nums}.fleet-summary span{font-weight:750}.fleet-info{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;gap:6px}
+.production-focus{background:#f8eaca;border:1px solid #e6d5aa;border-radius:10px;padding:12px}.production-focus b{display:block;font-size:15px;margin-top:3px}.production-focus p{margin:4px 0 0;font-size:13px}
+#panel h3{font-size:14px;margin:14px 0 4px}.chain-row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}.chain-row .game-icon{height:34px;width:34px}.chain-row>div{flex:1;min-width:0}.chain-row>span{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}.crew-summary{font-size:12px;color:var(--muted)}
+#focus-production{background:var(--green);color:white}#panel #copy{margin-top:10px}
 h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 #turn{display:none}[hidden]{display:none!important}
 @media (max-height:745px){#slots .game-icon,#tabs .game-icon{height:36px;width:36px}#actions{padding:7px 9px}#detail{font-size:12px}#flight{padding:7px 10px}#maptools{top:calc(max(10px,env(safe-area-inset-top)) + 120px)}}
@@ -96,7 +101,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 <main class="main-menu planet-view">
 <canvas id="map" aria-label="Mars factory. Drag to pan, pinch to zoom from factory to planet, twist two fingers to rotate. Tap a machine to inspect."></canvas>
 <header>
-<button id="flight" class="card"><span class="eyebrow">Fleet contract</span><span id="fleetname">Connecting</span><span id="clock">–:–</span><span class="progress"><span class="track"><span id="fill" style="display:block;width:0%"></span></span><span id="count"></span></span></button>
+<button id="flight" class="card"><span class="eyebrow" id="contract-kind">Available contract</span><span id="fleetname">Connecting</span><span id="clock">–:–</span><span class="progress"><span class="track"><span id="fill" style="display:block;width:0%"></span></span><span id="count"></span></span></button>
 <nav id="resources" class="card" aria-label="Resources">
 <div class="resource"><span data-icon="wheat"></span><div><small>Wheat</small><b id="wheat">0</b></div></div>
 <div class="resource"><span data-icon="tomato"></span><div><small>Tomatoes</small><b id="tomato">0</b></div></div>
@@ -110,7 +115,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 <section class="card" id="bar"><nav id="tabs" aria-label="Build categories"></nav><nav id="slots" aria-label="Build options" hidden></nav></section>
 <div class="row" id="controls" hidden><button class="card" id="cancel">Cancel</button><button class="card" id="ok">Place</button></div>
 </footer>
-<dialog id="panel" class="card"><h2 id="title"></h2><div id="copy"></div><button hidden id="sign">Accept contract</button><button id="jobs">Worker assignments</button><button id="east">Visit east valley</button><button id="close">Close</button></dialog>
+<dialog id="panel" class="card"><h2 id="title"></h2><button hidden id="sign">Accept contract</button><button hidden id="focus-production">Show affected site</button><div id="copy"></div><button id="jobs">Worker assignments</button><button id="east">Visit east valley</button><button id="close">Close</button></dialog>
 <span id="crosshair" aria-hidden="true"></span><div id="pov" hidden><span id="walkhint-keys">WASD · Click to look · V to return</span><span id="walkhint-touch">Hold to walk · Drag the world to look</span><div id="walkpad" aria-label="Movement controls"><button data-walk="KeyW" aria-label="Walk forward">↑</button><button data-walk="KeyA" aria-label="Walk left">←</button><button data-walk="KeyS" aria-label="Walk backward">↓</button><button data-walk="KeyD" aria-label="Walk right">→</button></div><button id="exitpov">Return to map</button></div><div id="turn">Turn your phone upright to play</div>
 <section id="game-fatal" role="alert" hidden><h2>Game could not start</h2><p id="fatal-detail"></p><button id="fatal-retry">Reload game</button></section><noscript>Mechanical Munchies requires JavaScript to play.</noscript>
 </main><script>

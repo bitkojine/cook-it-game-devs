@@ -4,6 +4,7 @@ import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
 import {MapPointers} from './map-pointers.js'
 import {checkPlan} from './construction.mjs'
+import {contractProgress,productionReport,stageLabel} from './production-report.mjs'
 import {emotion,faces} from './emotions.js'
 import {terrain,types,duration,capacity} from './world.mjs'
 const $=id=>document.getElementById(id)
@@ -110,10 +111,10 @@ function update(){
  }
  const left=Math.max(0,Math.ceil(s.due-now()))
  text('clock',online?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Offline')
- const total=s.pledge||12
- const loaded=Math.min(total,Math.max(0,s.delivered-(s.pledge?s.ahead:0)))
+ const {total,loaded}=contractProgress(s)
  text('fleetname','Deliver '+total+' Burgers')
  text('count',loaded+' / '+total)
+ text('contract-kind',s.pledge?'Signed contract':'Available contract')
  $('fill').style.width=loaded/total*100+'%'
  const k=marks[0]
  if(mode==='remove'){
@@ -139,25 +140,38 @@ function update(){
  else action('','')
  if($('panel').open)dialogContent()
 }
+let reportState,reportCache,dialogHTML
+function currentReport(s){if(reportState!==s){reportState=s;reportCache=productionReport(s)}return reportCache}
 function dialogContent(){
  const s=state
- $('sign').hidden=true; $('jobs').hidden=dialog==='Workers';$('east').hidden=dialog!=='Mechanical Munchies'
+ $('sign').hidden=true; $('focus-production').hidden=true; $('jobs').hidden=dialog==='Workers';$('east').hidden=dialog!=='Mechanical Munchies'
  let body=''
  if(dialog==='Fleet'){
-  const n=s.pledge||s.offer
-  body='<b>Flight '+s.fleet+' · '+$('clock').textContent+'</b><p>'+s.delivered+' burgers loaded. Every three minutes, each burger earns one shared alloy.</p><p>Your credits '+s.me.credit+' · Debt '+s.me.debt+'. Orders fill in signing order. '+s.ahead+' burgers reserved ahead of you.</p>'
-  if(s.pledge)body+='<b>Signed for '+n+' burgers</b>'
-  else if(s.due-s.now>=45){$('sign').hidden=false;text('sign','Sign for '+n+' burgers');body+='Earn 2 credits now and 8 on completion. Miss the flight and take 5 debt. Clear up to 3 debt with an extra burger per point on your next successful order.'}
-  else body+='Signing opens on the next flight.'
+  const report=currentReport(s),c=report.contract
+  $('focus-production').hidden=!(report.focus.key||report.focus.build)
+  $('sign').disabled=!online
+  text('focus-production',report.focus.build?'Build '+types[report.focus.build].label:'Show affected site')
+  body='<div class="fleet-summary"><strong>'+c.loaded+' / '+c.total+'</strong><span>'+ (c.signed?'Your cargo allocated':'Cargo available if you sign')+'</span><small>'+s.delivered+' burgers loaded · '+c.earlier+' still owed to earlier signers</small></div><div class="fleet-info"><span>Flight '+s.fleet+' · '+$('clock').textContent+'</span><span>Credit '+s.me.credit+' · Debt '+s.me.debt+'</span></div>'
+  if(c.signed)body+='<p><b>'+ (c.remaining?c.remaining+' burgers still needed':'Contract cargo complete')+'</b> · signed for '+c.total+'</p>'
+  else if(c.canSign){$('sign').hidden=false;text('sign','Sign for '+c.total+' burgers');body+='<p>Sign to earn 2 credits now, 8 on completion; missed flight adds 5 debt.</p>'}
+  else body+='<p>Signing opens on the next flight.</p>'
+  body+='<section class="production-focus"><small>'+ (online?'Live production check':'Last known production check · offline')+'</small><b>'+report.focus.title+'</b><p>'+report.focus.detail+'</p></section><h3>Food chain</h3><div class="chain">'+report.rows.map(r=>'<div class="chain-row">'+icon(r.type)+'<div><b>'+types[r.type].label+'</b><small>'+stageLabel(r)+'</small></div><span>'+ (r.type==='port'?s.delivered+' loaded':r.output+' ready')+'</span></div>').join('')+'</div><p class="crew-summary">Bots: '+report.crew.hauling+' hauling · '+report.crew.building+' building · '+report.crew.idle+' idle</p>'
   if(s.me.last)body+='<p>Last contract · '+s.me.last.filled+'/'+s.me.last.goal+'</p>'
-  body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
+  if(s.log.length)body+='<h3>Recent flights</h3>'+s.log.map(f=>'<p>Flight '+f.fleet+' · '+f.shipped+' shipped</p>').join('')
  }else if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
  }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch out to see the whole planet, and twist two fingers to rotate. Planet opens the global view with real NASA MOLA elevation, named Martian landmarks and fictional terraformed oceans and vegetation. Measured terrain has a progressive resolution of about 15 km down to 460 m near the equator. Agricultural plots and the playable district are authored future Mars, not measured landcover. Center returns to the factory. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
- if($('copy').innerHTML!==body)$('copy').innerHTML=body
+ if(dialogHTML!==body){$('copy').innerHTML=body;dialogHTML=body}
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
 $('flight').onclick=()=>open('Fleet');$('jobs').onclick=()=>open('Workers');$('menu').onclick=()=>open('Mechanical Munchies')
+$('focus-production').onclick=()=>{
+ if(!state)return
+ const f=currentReport(state).focus
+ $('panel').close()
+ if(f.build){const category=Object.keys(categories).find(c=>categories[c].includes(f.build));if(category){tabs(category);choose(f.build)}}
+ else if(f.key&&terrain[f.key]){choose('inspect');view.home(f.key);inspect=f.key;update()}
+}
 $('sign').onclick=()=>{$('panel').close();submit({action:'pledge'})}
 $('close').onclick=()=>$('panel').close()
 $('quick').onclick=()=>tabs('Process')
