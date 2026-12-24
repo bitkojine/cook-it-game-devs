@@ -1,40 +1,14 @@
+import {icons} from './icons.generated.mjs'
 import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
 import {checkPlan} from './construction.mjs'
 import {emotion,faces} from './emotions.js'
 import {terrain,types,duration,capacity} from './world.mjs'
 const $=id=>document.getElementById(id)
-const shapes={
- farm:'M12 22V5M12 12Q3 12 4 4Q12 6 12 12M12 17Q21 17 20 9Q12 10 12 17M3 22H21',
- mill:'M6 22L8 10H16L18 22ZM12 10L20 2M4 2L20 18M4 18L12 10M10 22V17H14V22',
- oven:'M3 6H21V22H3ZM7 18V11H17V18ZM7 2V6M16 2V6M9 14H15',
- port:'M7 17V9Q7 5 12 2Q17 5 17 9V17ZM7 12L3 17V21L7 18M17 12L21 17V21L17 18M12 20V23M10 9H14',
- garage:'M2 9L12 3L22 9V21H2ZM6 21V12H18V21M6 16H18',
- road:'M3 22L7 2H17L21 22M12 4V7M12 11V14M12 18V21',
- menu:'M4 6H20M4 12H20M4 18H20',list:'M9 5H21M9 12H21M9 19H21M3 5H4M3 12H4M3 19H4',
- center:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15M8 12H16M12 8V16',
- remove:'M4 6H20M9 3H15M6 6L7 21H17L18 6M10 10V17M14 10V17',
- inspect:'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L22 22',
-}
-const fills={farm:'#ffbe39',mill:'#49b9b1',oven:'#f9783f',port:'#ffa43b',garage:'#7eb9ec',road:'#d8ba88',remove:'#ff9473',inspect:'#90d4c3'}
-function icon(k){
- const path=shapes[k]
- const wheat='<path stroke="#945220" stroke-width="2" d="M5 23L18 4"/>'+[0,1,2].map(i=>'<g transform="translate('+i*3+' '+(-i*5)+') rotate(30 8 16)"><ellipse fill="#ffb400" cx="6" cy="15" rx="2.5" ry="4"/><ellipse fill="#ffdc4c" cx="11" cy="15" rx="2.5" ry="4"/></g>').join('')
- const burger='<path fill="#d77310" d="M2 14h20q0 8-10 8T2 14"/><rect x="1" y="12" width="22" height="6" rx="3" fill="#783214"/><path fill="#72b620" d="M1 11h22l-5 5-6-2-5 2z"/><path fill="#ffb62b" d="M1 11Q2 2 12 2t11 9Q13 15 1 11"/><path stroke="#fff1ab" d="M7 7h1m4-2h1m2 3h1"/>'
- const tomato='<circle fill="#e52b12" cx="12" cy="14" r="9"/><path fill="#4a9918" d="M12 7l7-3-3 5 4 3-8-2-6 2 2-4-4-4 7 3V1h2z"/><circle fill="white" cx="7" cy="13" r="1.5"/>'
- const machine='<path fill="#944619" d="M2 10l13-5 7 3v12l-8 3-12-3z"/><path fill="#fff1d2" d="M2 8l7-4 13 3-8 4z"/><path fill="#ffaf27" d="M14 11l8-4v12l-8 4z"/><path fill="#eee7d0" d="M2 8l12 3v12L2 20z"/><path fill="#3c4448" d="M4 13l8 2v6l-8-2z"/><path fill="#ff9518" d="M5 15l6 1v3l-6-1z"/>'
- const belt='<path fill="#e78b17" d="M1 16l14-10 8 3v4L9 23l-8-3z"/><path fill="#3d4347" d="M1 16L15 6l8 3L9 19z"/><path stroke="#d7d0c0" d="M5 14l7 3m-4-5 7 3m-4-5 7 3m-4-5 7 3"/>'
- 
- const art={
- alloy:'<path fill="#bcdbe6" d="M2 14l5-8h14l-5 8z"/><path fill="#6ba6c4" d="M2 14h14v5H2zm14 0 5-8v5l-5 8z"/>',
- bot:'<rect x="2" y="6" width="20" height="15" rx="4" fill="#ffb332"/><rect x="5" y="10" width="14" height="7" rx="3" fill="#153044"/><path stroke="#bafbf2" d="M9 13v1m6-1v1"/><path stroke="#ffb332" d="M12 3v3"/>',
- wheat,burger,tomato,garden:tomato,grill:burger,belt,garage:machine,
- farm:'<path fill="#7fa42a" d="M1 15l11-5 11 5v4l-11 5-11-5z"/>'+[0,5,10].map(i=>'<g transform="translate('+i+',0) scale(.61 .78)">'+wheat+'</g>').join(''),
- oven:machine+'<path fill="#8f4928" d="M9 7V2h5v6z"/><path fill="#3d4244" d="M8 1h7v3H8z"/>',
- storage:'<path fill="#f3e5cf" d="M4 5h16v15q-8 5-16 0z"/><ellipse fill="#8e9295" cx="12" cy="5" rx="8" ry="4"/><path fill="#252e37" d="M9 2h6v3H9z"/><path stroke="#d0811f" d="M12 19v-7m0 4-3-3m3 1 3-3"/>',
- menu:'<path stroke-width="4" d="M12 5v.1M12 12v.1M12 19v.1"/>'
- }
- return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(art[k]?'<g stroke="#183444" stroke-width="1">'+art[k]+'</g>':'<path d="'+path+'" fill="'+(fills[k]||'none')+'"/>')+'</svg>'
+function icon(key){
+ const src=icons[key]
+ if(!src)throw new Error('Unrendered game icon: '+key)
+ return '<img class="game-icon" src="'+src+'" alt="" aria-hidden="true" width="72" height="72" draggable="false">'
 }
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
 const canvas=$('map')
@@ -60,13 +34,13 @@ function tabs(name){
  $('slots').replaceChildren()
  for(const k of categories[cat]){
   const el=document.createElement('button');el.id=k
-  el.innerHTML=icon(k)+(types[k]?.label||names[k])+'<small>'+(types[k]?types[k].cost+' alloy':k==='remove'?'Refund':'Details')+'</small>'
+  el.innerHTML=icon(k)+'<span class="slot-label">'+(types[k]?.label||names[k])+'</span><small>'+(types[k]?types[k].cost+' alloy':k==='remove'?'Refund':'Details')+'</small>'
   el.onclick=()=>choose(k===mode?'inspect':k);$('slots').append(el)
  }
  choose(categories[cat][0])
 }
 for(const name of Object.keys(categories)){
- const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+name;b.onclick=()=>tabs(name);$('tabs').append(b)
+ const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+'<span>'+name+'</span>';b.onclick=()=>tabs(name);$('tabs').append(b)
 }
 
 let operator=localStorage.getItem('mm.operator')

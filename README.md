@@ -18,6 +18,8 @@ On Mac, press **V** to toggle first-person exploration. Move with **WASD**, clic
 
 Water follows the channels and drops between voxel elevations. Enable reduced motion in your operating system to freeze water animation.
 
+The build palette icons are rendered from the actual voxel machine models. No SVG approximation. Run `node render-icons.mjs --preview` to inspect the generated raster icons.
+
 ## Run locally
 
 Use Node.js 24 and npm. No cloud account, API key or production save is needed.
@@ -43,11 +45,12 @@ npm run test:surface
 node tests/release.mjs
 ```
 
-The last command checks the compiled Worker against the published version 19 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
+The last command checks the compiled Worker against the published version 20 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
 
 | Source | Responsibility |
 | --- | --- |
 | index.html, app.js | Touch controls, menus, client synchronization |
+| building-model.mjs, render-icons.mjs | Shared building geometry and deterministic antialiased raster HUD icons |
 | view.js, surface.js, water.js, walking.js | Three.js instances, terrain chunks, prop anchoring |
 | world.mjs, mars/planet.mjs | Six-way routes, recipes, Mars coordinates and voxel sampling |
 | emotions.js | Display-only expression vocabulary and event mapping |
@@ -61,6 +64,6 @@ For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `
 
 ## Release and licensing
 
-Version 19 corresponds to source revision `f680d023d478010e02340847c04b30ede0bbdf05` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
+Version 20 corresponds to source revision `a8f4c6dba11e416783cb4d0127ce593c7c1f91e5` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
 
 Original code, procedural models, terrain and inline SVG artwork are available under the [MIT license](LICENSE). All graphics are generated from source. Three.js is distributed under [its MIT license](THREE-LICENSE). The esbuild build tool uses [MIT](ESBUILD-LICENSE). Preserve the applicable notices when redistributing. The package is marked private to prevent accidental npm publication. You can fork, modify, host and redistribute the game.
