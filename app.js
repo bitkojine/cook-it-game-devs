@@ -129,7 +129,7 @@ function dialogContent(){
   body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
  }else if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
- }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch to zoom and twist two fingers to rotate. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
+ }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch out to see the whole planet, and twist two fingers to rotate. Planet opens the global view; Center returns to the playable factory. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if($('copy').innerHTML!==body)$('copy').innerHTML=body
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
@@ -139,6 +139,7 @@ $('close').onclick=()=>$('panel').close()
 $('quick').onclick=()=>tabs('Process')
 $('east').onclick=()=>{view.home('10,-2');$('panel').close()}
 $('center').onclick=()=>view.home()
+$('planet').onclick=()=>{choose('inspect');view.showPlanet()}
 $('cancel').onclick=()=>choose('inspect')
 $('ok').onclick=()=>{
  if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice()};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
@@ -165,6 +166,7 @@ function toggleView(){
   firstPerson=false;view.leave();clearWalk();lookDrag=null
   if(document.pointerLockElement===canvas)document.exitPointerLock?.()
  }else{
+  if(view.isPlanet()){notify('Return to the factory to explore on foot');return}
   if(!view.enter(state)){notify('No walkable ground near this viewpoint');return}
   firstPerson=true;touches.clear();drag=null
  }
@@ -214,7 +216,7 @@ canvas.onpointermove=e=>{
  if(!drag)return
  const dx=x-drag.x,dy=y-drag.y
  if(Math.hypot(x-drag.ox,y-drag.oy)>7)drag.moved=true
- if(['road','belt'].includes(mode)){
+ if(['road','belt'].includes(mode)&&!view.isPlanet()){
   const n=Math.ceil(Math.hypot(dx,dy)/6)
   for(let i=1;i<=n;i++){
    const k=pick(drag.x+i*dx/n,drag.y+i*dy/n)
@@ -232,7 +234,7 @@ canvas.onpointerup=e=>{
  if(touches.size>1){touches.end(e.pointerId);drag=null;return}
  canvas.onpointermove(e);touches.end(e.pointerId)
  if(!drag)return
- if(!drag.moved&&!['road','belt'].includes(mode)){
+ if(!view.isPlanet()&&!drag.moved&&!['road','belt'].includes(mode)){
   const k=pick(e.clientX,e.clientY)
   if(mode==='inspect')inspect=k
   else if(!k){marks=[];notify('Choose reachable land')}else marks=[k]
@@ -247,11 +249,15 @@ function frame(ms){
  if(firstPerson&&ms-renderedFrame<1000/60-.5){requestAnimationFrame(frame);return}
  const dt=previousFrame?Math.min(.1,(ms-previousFrame)/1000):0;previousFrame=ms;renderedFrame=ms
  if(state){
+  const global=view.isPlanet()
+  document.querySelector('main').classList.toggle('planet-view',global)
+  if(global&&mode!=='inspect')choose('inspect')
+  if(global){const scale=view.planetScale();text('scale-label',scale.label);$('scale-line').style.width=scale.pixels+'px'}
   if(ms-last>200){last=ms;update()}
   const focus=marks[0]||inspect
   const flag=mode==='belt'?null:focus||((mode==='farm'||(!state.sent&&!state.plans.length&&mode==='inspect'))&&!Object.values(state.structures).some(b=>b.type==='farm')?'-2,0':null)
-  $('flag').hidden=firstPerson||!flag
-  if(flag&&!firstPerson){
+  $('flag').hidden=firstPerson||global||!flag
+  if(flag&&!firstPerson&&!global){
    const [x,y]=view.screen(flag,state.structures[flag]||mode==='grill'?6.4:1.7)
    const flagEl=$('flag'),r=canvas.getBoundingClientRect()
    flagEl.hidden=x<flagEl.offsetWidth/2+5||x>r.width-flagEl.offsetWidth/2-5||y<flagEl.offsetHeight+5||y>r.height

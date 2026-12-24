@@ -5,10 +5,12 @@ import {checkPlan} from './construction.mjs'
 import {cliffFaces} from './visual-geometry.mjs'
 import {buildingModel} from './building-model.mjs'
 import {visible,sample,top} from './surface.js'
+import {makePlanetOverview} from './planet-overview.js'
+import {localPlanetCamera,planetGesture,localReturn,maxMetresPerPixel,scaleLabel} from './planet-camera.js'
 import {MAP_TILT,MAP_HOME_ANGLE,wrapAngle,mapScale,mapScreen,mapGround,mapGesture} from './map-camera.js'
 import {scenery,reservedScenery,seeded} from './scenery.mjs'
 import * as T from 'three'
-import {terrain,keys,types,spacing,dirs} from './world.mjs'
+import {terrain,keys,types,spacing,dirs,origin} from './world.mjs'
 const steel=0x284859,shade=0x213445,metal=0x87a9ad,white=0xfff6d8,gold=0xffbe35,orange=0xe95c24,cyan=0x47e9e3,blue=0x128194
 const goods={wheat:gold,flour:white,bun:0xe89339,tomato:0xf43617,burger:0xff9a18}
 export function makeView(canvas){
@@ -20,7 +22,8 @@ export function makeView(canvas){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,900)
  scene.background=new T.Color(0x319cbe)
  const povCamera=new T.PerspectiveCamera(67,1,.08,84)
- let walking=null
+ let walking=null,planet=null
+ const overview=makePlanetOverview(renderer)
  const sun=new T.DirectionalLight(0xffe6bc,2.4)
  sun.position.set(-36,54,23);sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:.1,far:180})
@@ -115,14 +118,23 @@ export function makeView(canvas){
   povCamera.aspect=w/Math.max(1,h);povCamera.updateProjectionMatrix()
  }
  resize()
+ function showPlanet(){if(walking)return;planet=localPlanetCamera(origin,cx,cz,angle,w,h);planet.mpp=maxMetresPerPixel(w,h)}
+ function planetMove(dx,dy,factor,turn,x,y){
+  planet=planetGesture(planet,w,h,{dx,dy,factor,turn,x,y})
+  if(factor>1){const local=localReturn(planet,origin,w,h);if(local){({cx,cz,angle,zoom}=local);planet=null;dirty=true;updateCam()}}
+ }
  function pan(dx,dy,factor=1){
   if(walking)return
+  if(planet){planetMove(dx,dy,factor,0,w/2,h*.46);return}
+  if(zoom*factor<.56){planet=localPlanetCamera(origin,cx,cz,angle,w,h);planetMove(dx,dy,zoom*factor/.56,0,w/2,h*.46);return}
   cx=Math.max(-65,Math.min(80,cx-(dx*cos+dy*sin/tilt)/scale))
   cz=Math.max(-62,Math.min(62,cz-(-dx*sin+dy*cos/tilt)/scale))
   zoom=Math.max(.56,Math.min(2,zoom*factor));updateCam()
  }
  function gesture(dx,dy,factor,turn,x,y){
   if(walking)return
+  if(planet){planetMove(dx,dy,factor,turn,x,y);return}
+  if(zoom*factor<.56){planet=localPlanetCamera(origin,cx,cz,angle,w,h);planetMove(dx,dy,zoom*factor/.56,turn,x,y);return}
   // Anchor the local terrain surface under the midpoint. The fixed number
   // of samples avoids a costly scene raycast while rotating.
   let height=0
@@ -135,6 +147,7 @@ export function makeView(canvas){
   return mapScreen(cx,cz,angle,scale,w,h,v.x,v.z,v.h+y)
  }
  function pick(x,y,s,ground=false){
+  if(planet)return null
   let k,d=Infinity
   for(const key of keys){
    const t=terrain[key]
@@ -159,6 +172,7 @@ export function makeView(canvas){
  }
  let oldX=0,oldZ=0,oldExtent=0,oldHalf=0,oldAngle=MAP_HOME_ANGLE
  function enter(s){
+  if(planet)return false
   walking=spawnWalk(cx,cz,s.structures,s.plans,s.belts);if(!walking)return false
   walking.yaw=angle;dirty=true;scene.fog=new T.Fog(0x319cbe,35,67);return true
  }
@@ -167,7 +181,8 @@ export function makeView(canvas){
  function aim(dx,dy){if(walking)look(walking,dx,dy)}
  function render(s,time,marks,building,waterTime=time){
   water.tick(waterTime)
-  if(w!==canvas.clientWidth||h!==canvas.clientHeight)resize()
+  if(w!==canvas.clientWidth||h!==canvas.clientHeight){resize();if(planet)planet.mpp=Math.min(planet.mpp,maxMetresPerPixel(w,h))}
+  if(planet){overview.render(planet,w,h);return}
   const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
   const focusX=walking?.x??cx,focusZ=walking?.z??cz
   if(dirty||Math.abs(wrapAngle(angle-oldAngle))>.065||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
@@ -280,5 +295,5 @@ export function makeView(canvas){
   }
   renderer.render(scene,walking?povCamera:camera)
  }
- return {pan,gesture,pick,render,screen,enter,leave,advance,aim,home(k="0,0"){cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
+ return {pan,gesture,pick,render,screen,enter,leave,advance,aim,showPlanet,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home(k="0,0"){planet=null;cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
 }

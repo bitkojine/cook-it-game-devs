@@ -47,11 +47,14 @@ function noise(v,scale,seed){
   const plane=k=>lerp(lerp(c(0,0,k),c(1,0,k),t[0]),lerp(c(0,1,k),c(1,1,k),t[0]),t[1]);
   return lerp(plane(0),plane(1),t[2]);
 }
-export function surface(at,seed=7841){
+export function surface(at,seed=7841,resolution=0){
   const p=norm(at).map(v=>v*RADIUS);
   // Globe-space noise has no longitude seams, and produces only queried samples.
   const continent=noise(p,250_000,seed), hill=noise(p,3500,seed+1), local=noise(p,90,seed+2);
-  const height=Math.round((continent-.43)*1100+(hill-.5)*140+(local-.5)*8);
+  // Fade frequencies below the sampling footprint instead of aliasing
+  // metre-scale hills into disconnected pixels when viewed from orbit.
+  const weight=period=>Math.max(0,Math.min(1,2-resolution/period));
+  const height=Math.round((continent-.43)*1100+(hill-.5)*140*weight(3500)+(local-.5)*8*weight(90));
   const moisture=noise(p,110_000,seed+3);
   return {height,biome:height<0?'water':moisture<.24?'red-rock':moisture>.68?'forest':'grass'};
 }
