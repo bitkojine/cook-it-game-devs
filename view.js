@@ -19,7 +19,7 @@ const steel=0x284859,shade=0x213445,metal=0x87a9ad,white=0xfff6d8,gold=0xffbe35,
 const goods={wheat:gold,flour:white,bun:0xe89339,tomato:0xf43617,burger:0xff9a18}
 export function makeView(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- renderer.setPixelRatio(devicePixelRatio)
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -106,11 +106,10 @@ export function makeView(canvas){
  }
  const ink=shade
  let cx=0,cz=0,zoom=1,w,h,scale,cy,extent,dirty=true,last='',angle=MAP_HOME_ANGLE
- let drawnPlanet=null,drawnMpp=0
  let sin=Math.sin(angle),cos=Math.cos(angle)
  const tilt=MAP_TILT,up=Math.sqrt(1-tilt*tilt)
  function resize(){
-  dirty=true;drawnPlanet=null;w=canvas.clientWidth;h=canvas.clientHeight;renderer.setPixelRatio(devicePixelRatio);renderer.setSize(w,h,false)
+  dirty=true;w=canvas.clientWidth;h=canvas.clientHeight;renderer.setSize(w,h,false)
   updateCam()
  }
  function updateCam(){
@@ -215,14 +214,9 @@ export function makeView(canvas){
  function advance(keys,dt,s){if(walking)walk(walking,keys,dt,s.structures,s.plans,s.belts)}
  function aim(dx,dy){if(walking)look(walking,dx,dy)}
  function render(s,time,marks,building,waterTime=time){
-  if(w!==canvas.clientWidth||h!==canvas.clientHeight||renderer.getPixelRatio()!==devicePixelRatio){resize();if(planet)planet.mpp=Math.min(planet.mpp,maxMetresPerPixel(w,h))}
-  if(planet){
-   // Globe is static between gestures. Never downsample while moving; just
-   // avoid redundant GPU work when the camera is unchanged.
-   if(planet!==drawnPlanet||planet.mpp!==drawnMpp){overview.render(planet,w,h);drawnPlanet=planet;drawnMpp=planet.mpp}
-   return
-  }
-  drawnPlanet=null;water.tick(waterTime)
+  water.tick(waterTime)
+  if(w!==canvas.clientWidth||h!==canvas.clientHeight){resize();if(planet)planet.mpp=Math.min(planet.mpp,maxMetresPerPixel(w,h))}
+  if(planet){overview.render(planet,w,h);return}
   const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
   const focusX=walking?.x??cx,focusZ=walking?.z??cz
   if(dirty||Math.abs(wrapAngle(angle-oldAngle))>.065||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
