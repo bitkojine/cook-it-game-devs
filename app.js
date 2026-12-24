@@ -129,7 +129,7 @@ function dialogContent(){
   body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
  }else if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
- }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan and pinch to zoom. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
+ }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch to zoom and twist two fingers to rotate. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if($('copy').innerHTML!==body)$('copy').innerHTML=body
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
@@ -170,7 +170,7 @@ function toggleView(){
  }
  document.querySelector('main').classList.toggle('first-person',firstPerson)
  $('pov').hidden=!firstPerson
- canvas.setAttribute('aria-label',firstPerson?'First-person Mars view. WASD to walk; click and move the mouse to look. V to return.':'Mars factory. Drag to pan, pinch to zoom. Tap a machine to inspect.')
+ canvas.setAttribute('aria-label',firstPerson?'First-person Mars view. WASD to walk; click and move the mouse to look. V to return.':'Mars factory. Drag to pan, pinch to zoom, twist two fingers to rotate. Tap a machine to inspect.')
 }
 function editable(el){return !!el?.closest?.('input, textarea, select, [contenteditable=true]')}
 document.addEventListener('keydown',e=>{
@@ -207,7 +207,10 @@ canvas.onpointermove=e=>{
  if(!touches.has(e.pointerId))return
  const x=e.clientX,y=e.clientY
  const delta=touches.move(e.pointerId,x,y)
- if(touches.size>1){if(delta)view.pan(...delta);return}
+ if(touches.size>1){
+  if(delta){const [dx,dy,factor,turn,x,y]=delta,r=canvas.getBoundingClientRect();view.gesture(dx,dy,factor,turn,x-r.left,y-r.top)}
+  return
+ }
  if(!drag)return
  const dx=x-drag.x,dy=y-drag.y
  if(Math.hypot(x-drag.ox,y-drag.oy)>7)drag.moved=true

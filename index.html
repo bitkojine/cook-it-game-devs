@@ -73,7 +73,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 .first-person #crosshair{display:block}#crosshair:before,#crosshair:after{content:'';position:absolute;background:white;box-shadow:0 0 2px #172e39}#crosshair:before{width:14px;height:2px;top:6px}#crosshair:after{width:2px;height:14px;left:6px}
 </style>
 <main>
-<canvas id="map" aria-label="Mars factory. Drag to pan, pinch to zoom. Tap a machine to inspect."></canvas>
+<canvas id="map" aria-label="Mars factory. Drag to pan, pinch to zoom, twist two fingers to rotate. Tap a machine to inspect."></canvas>
 <header>
 <button id="flight" class="card"><span class="eyebrow">Fleet contract</span><span id="fleetname">Connecting</span><span id="clock">–:–</span><span class="progress"><span class="track"><span id="fill" style="display:block;width:0%"></span></span><span id="count"></span></span></button>
 <nav id="resources" class="card" aria-label="Resources">
@@ -82,7 +82,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 <div class="resource"><span data-icon="burger"></span><div><small>Burgers</small><b id="burger">0</b></div></div>
 </nav>
 </header>
-<nav id="maptools" aria-label="Map controls"><button id="explore" class="card" aria-label="Explore Mars in first person">Explore</button><button id="center" class="card" aria-label="Center map">Center</button><button id="menu" class="card" aria-label="Field guide">Guide</button></nav>
+<nav id="maptools" aria-label="Map controls"><button id="explore" class="card" aria-label="Explore Mars in first person">Explore</button><button id="center" class="card" aria-label="Center map and reset rotation">Center</button><button id="menu" class="card" aria-label="Field guide">Guide</button></nav>
 <div id="flag" hidden></div><div id="toast" role="status" hidden></div>
 <footer>
 <section id="actions" class="row card dark"><div class="grow"><small id="mode"></small><div id="detail">Connecting to the local planet…</div></div><button id="quick" hidden></button></section>

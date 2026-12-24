@@ -37,3 +37,16 @@ for(const [w,h] of [[428,926],[390,844],[375,667],[520,550]]){
  }
 }
 console.log('60 camera coverage checks passed')
+for(const angle of [0,Math.PI/4,Math.PI/2,3*Math.PI/4,Math.PI,-3*Math.PI/4,-Math.PI/2,-Math.PI/4]){
+ for(const zoom of [.56,1,2]){
+  const w=390,h=844,x=11,z=-9,scale=Math.min(w/43,h/60)*zoom
+  const scene=visible(x,z,w/scale/2,Math.max(26,h/scale/.62*.54+8),Math.cos(angle),Math.sin(angle))
+  const ground=new Set(scene.columns.map(c=>c.x*10000+c.z))
+  for(const a of [angle-.065,angle,angle+.065])for(let px=0;px<=w;px+=15)for(let py=0;py<=h;py+=15)for(const y of [0,15]){
+   const u=(px-w/2)/scale,v=((py-.46*h)/scale+y*Math.sqrt(1-.62**2))/.62
+   const i=Math.round(x+u*Math.cos(a)+v*Math.sin(a)),j=Math.round(z-u*Math.sin(a)+v*Math.cos(a))
+   assert(ground.has(i*10000+j),`Missing column at angle ${a}, zoom ${zoom}: ${i},${j}`)
+  }
+ }
+}
+console.log('72 rotated camera coverage checks passed')

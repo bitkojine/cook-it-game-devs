@@ -4,7 +4,8 @@ import {makeWater} from './water.js'
 import {checkPlan} from './construction.mjs'
 import {cliffFaces} from './visual-geometry.mjs'
 import {buildingModel} from './building-model.mjs'
-import {visible} from './surface.js'
+import {visible,sample,top} from './surface.js'
+import {MAP_TILT,MAP_HOME_ANGLE,wrapAngle,mapScale,mapScreen,mapGround,mapGesture} from './map-camera.js'
 import {scenery,reservedScenery,seeded} from './scenery.mjs'
 import * as T from 'three'
 import {terrain,keys,types,spacing,dirs} from './world.mjs'
@@ -97,14 +98,15 @@ export function makeView(canvas){
   floor.end();fixed.end();renderer.shadowMap.needsUpdate=true
  }
  const ink=shade
- let cx=0,cz=0,zoom=1,w,h,scale,cy,extent,dirty=true,last='',angle=.39
- const sin=Math.sin(angle),cos=Math.cos(angle),tilt=.62,up=Math.sqrt(1-tilt*tilt)
+ let cx=0,cz=0,zoom=1,w,h,scale,cy,extent,dirty=true,last='',angle=MAP_HOME_ANGLE
+ let sin=Math.sin(angle),cos=Math.cos(angle)
+ const tilt=MAP_TILT,up=Math.sqrt(1-tilt*tilt)
  function resize(){
   dirty=true;w=canvas.clientWidth;h=canvas.clientHeight;renderer.setSize(w,h,false)
   updateCam()
  }
  function updateCam(){
-  cy=h*.46;scale=Math.min(w/43,h/60)*zoom
+  cy=h*.46;scale=mapScale(w,h,zoom);sin=Math.sin(angle);cos=Math.cos(angle)
   extent=Math.max(26,h/scale/tilt*.54+8)
   camera.position.set(cx+sin*up*420,tilt*420,cz+cos*up*420)
   camera.lookAt(cx,0,cz)
@@ -119,9 +121,18 @@ export function makeView(canvas){
   cz=Math.max(-62,Math.min(62,cz-(-dx*sin+dy*cos/tilt)/scale))
   zoom=Math.max(.56,Math.min(2,zoom*factor));updateCam()
  }
+ function gesture(dx,dy,factor,turn,x,y){
+  if(walking)return
+  // Anchor the local terrain surface under the midpoint. The fixed number
+  // of samples avoids a costly scene raycast while rotating.
+  let height=0
+  for(let i=0;i<4;i++){const [gx,gz]=mapGround(cx,cz,angle,scale,w,h,x-dx,y-dy,height);height=top(sample(gx,gz))}
+  const next=mapGesture({cx,cz,angle,zoom,w,h},{dx,dy,factor,turn,x,y,height})
+  ;({cx,cz,angle,zoom}=next);updateCam()
+ }
  function screen(k,y=0){
-  const v=terrain[k],x=v.x-cx,z=v.z-cz
-  return [w/2+(x*cos-z*sin)*scale,cy+((z*cos+x*sin)*tilt-(v.h+y)*up)*scale]
+  const v=terrain[k]
+  return mapScreen(cx,cz,angle,scale,w,h,v.x,v.z,v.h+y)
  }
  function pick(x,y,s,ground=false){
   let k,d=Infinity
@@ -146,7 +157,7 @@ export function makeView(canvas){
   const f=(time-j.times[i-1])/(j.times[i]-j.times[i-1]),a=terrain[j.path[i-1]],b=terrain[j.path[i]]
   return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,h:a.h+(b.h-a.h)*f}
  }
- let oldX=0,oldZ=0,oldExtent=0,oldHalf=0
+ let oldX=0,oldZ=0,oldExtent=0,oldHalf=0,oldAngle=MAP_HOME_ANGLE
  function enter(s){
   walking=spawnWalk(cx,cz,s.structures,s.plans,s.belts);if(!walking)return false
   walking.yaw=angle;dirty=true;scene.fog=new T.Fog(0x319cbe,35,67);return true
@@ -159,8 +170,8 @@ export function makeView(canvas){
   if(w!==canvas.clientWidth||h!==canvas.clientHeight)resize()
   const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
   const focusX=walking?.x??cx,focusZ=walking?.z??cz
-  if(dirty||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
-   dirty=false;oldHalf=w/scale/2;last=key;oldX=focusX;oldZ=focusZ;oldExtent=extent;rebuild(s)
+  if(dirty||Math.abs(wrapAngle(angle-oldAngle))>.065||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
+   dirty=false;oldAngle=angle;oldHalf=w/scale/2;last=key;oldX=focusX;oldZ=focusZ;oldExtent=extent;rebuild(s)
   }
   live.reset()
   const p=live.put,t=time%10000
@@ -269,5 +280,5 @@ export function makeView(canvas){
   }
   renderer.render(scene,walking?povCamera:camera)
  }
- return {pan,pick,render,screen,enter,leave,advance,aim,home(k="0,0"){cx=terrain[k].x;cz=terrain[k].z;zoom=1;updateCam()}}
+ return {pan,gesture,pick,render,screen,enter,leave,advance,aim,home(k="0,0"){cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
 }

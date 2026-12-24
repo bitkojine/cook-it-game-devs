@@ -37,7 +37,7 @@ function block(bx,bz){
 }
 export function visible(cx,cz,half,depth,cos,sin){
  // Include rebuild hysteresis, full tree canopy, terrain relief and tilt.
- const a=half+15,b=depth+36,dx=a*cos+b*sin+6,dz=b*cos+a*sin+6
+ const a=half+15,b=depth+36,dx=a*Math.abs(cos)+b*Math.abs(sin)+6,dz=b*Math.abs(cos)+a*Math.abs(sin)+6
  const columns=[],props=[]
  for(let i=Math.floor((cx-dx)/size);i<=Math.floor((cx+dx)/size);i++)
  for(let j=Math.floor((cz-dz)/size);j<=Math.floor((cz+dz)/size);j++){
