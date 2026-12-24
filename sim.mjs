@@ -1,12 +1,7 @@
-import {terrain,types,valid,duration,capacity} from './world.mjs'
+import {terrain,types,duration,capacity} from './world.mjs'
 import * as fleet from './mars/simulation.mjs'
+import {inputSlot as slot,checkPlan} from './construction.mjs'
 function belt(path){return {path,items:[]}}
-function slot(b,item){
- if(!b||b.removing)return
- const spec=types[b.type]
- if(item===spec.input)return 'input'
- if(item===spec.second)return 'second'
-}
 function receive(s,k,item){
  const b=s.structures[k],field=slot(b,item)
  if(!field)return
@@ -193,29 +188,8 @@ export function command(s,op,id){
   s.contracts.push({id,key,goal,extra:Math.min(3,s.book.operators[id].debt)});allocate(s);return
  }
  const cells=op.cells
- if(!Array.isArray(cells)||!cells.length||cells.length>40||new Set(cells).size!==cells.length)return 'Choose a site'
- const remove=op.action==='remove'
- if(!remove&&(op.action!=='build'||typeof op.type!=='string'||!Object.hasOwn(types,op.type)))return 'Unknown plan'
- const wire=!remove&&op.type==='belt'
- if((remove||(!wire&&op.type!=='road'))&&cells.length!==1)return 'Choose one site'
- const bill=remove?0:types[op.type].cost*(cells.length-Number(wire))
- if(bill>s.stock)return 'Not enough alloy · salvage a building'
- const start=cells[0],end=cells.at(-1)
- if(wire){
-  const a=s.structures[start],b=s.structures[end],item=types[a?.type]?.output
-  if(!item||a.removing||!slot(b,item)||a.type===b.type)return 'Connect a producer to a matching input'
-  if(s.belts.some(l=>l.path[0]===start))return 'Output already connected'
- }
- let target
- for(const [i,k] of cells.entries()){
-  if(!valid(k)||!route(s,'0,0',k))return 'Choose reachable land'
-  if(i&&!terrain[cells[i-1]].neighbors.includes(k))return 'Follow adjacent tiles'
-  if(s.plans.some(p=>p.k===k||p.path?.includes(k)))return 'Work already scheduled'
-  if(wire&&(k===start||k===end))continue
-  const link=s.belts.find(l=>l.path.slice(1,-1).includes(k))
-  target=s.structures[k]?.type||(link?'belt':null)
-  if(remove?!target:target)return remove?'Nothing to remove':'Site occupied'
- }
+ const {error,bill,wire,remove,target,start}=checkPlan(s,op)
+ if(error)return error
  s.stock-=bill
  if(wire)s.plans.push({k:start,type:'belt',path:cells})
  else for(const k of cells){

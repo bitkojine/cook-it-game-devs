@@ -7,7 +7,7 @@ Build a burger factory in a shared district on green Mars. Robots haul ingredien
 ## First flight
 
 1. Drag to pan and pinch to zoom. Desktop players can use the mouse wheel. Tap Explore to enter first-person mode: hold the directional pad and drag the world to look on touchscreens, or use WASD and mouse on desktop. Return to map restores the earlier view.
-2. Tap **Process → Grill** if there isn't a grill yet. Pick a free plot near the oven and tomato beds, then tap **Place**.
+2. Tap **Process → Grill** if there isn't a grill yet. Pick a free plot near the oven and tomato beds, then tap **Place**. The preview explains blocked placement before you send an order.
 3. Watch wheat move through the mill and oven. Robots deliver buns and tomatoes to the grill, then haul burgers to a spaceport. Tap a machine to inspect its buffers.
 4. Tap the objective to sign a personal order before launch. The fleet leaves every three minutes. Orders fill in signing order and missed contracts add debt to the signer.
 5. Drag **Route → Conveyor** between compatible machines to free up robots. Roads reduce travel time.
@@ -43,13 +43,14 @@ npm run test:surface
 node tests/release.mjs
 ```
 
-The last command checks the compiled Worker against the published version 15 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
+The last command checks the compiled Worker against the published version 16 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
 
 | Source | Responsibility |
 | --- | --- |
 | index.html, app.js | Touch controls, menus, client synchronization |
 | view.js, surface.js, water.js, walking.js | Three.js instances, terrain chunks, prop anchoring |
 | world.mjs, mars/planet.mjs | Six-way routes, recipes, Mars coordinates and voxel sampling |
+| construction.mjs | Shared preflight and server construction validation |
 | sim.mjs, mars/simulation.mjs | Worker jobs, logistics, deadlines and operator accounts |
 | worker.js | HTTP entry point, authoritative clock and optimistic writes |
 | dev.mjs, drizzle/ | Local SQLite adapter and database schema |
@@ -59,6 +60,6 @@ For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `
 
 ## Release and licensing
 
-Version 15 corresponds to source revision `8d5b93ada125274507ed988efd4e4d31e8c0b27e` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
+Version 16 corresponds to source revision `26ebd4e7139f4893e042097d25805b36034e3741` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
 
 Original code, procedural models, terrain and inline SVG artwork are available under the [MIT license](LICENSE). All graphics are generated from source. Three.js is distributed under [its MIT license](THREE-LICENSE). The esbuild build tool uses [MIT](ESBUILD-LICENSE). Preserve the applicable notices when redistributing. The package is marked private to prevent accidental npm publication. You can fork, modify, host and redistribute the game.

@@ -1,6 +1,7 @@
 import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
-import {terrain,types,valid,duration,capacity} from './world.mjs'
+import {checkPlan} from './construction.mjs'
+import {terrain,types,duration,capacity} from './world.mjs'
 const $=id=>document.getElementById(id)
 const shapes={
  farm:'M12 22V5M12 12Q3 12 4 4Q12 6 12 12M12 17Q21 17 20 9Q12 10 12 17M3 22H21',
@@ -48,7 +49,7 @@ function choose(k){
  mode=k;marks=[];inspect=null
  $('slots').hidden=k==='inspect'
  for(const n of ['tabs','center','menu'])$(n).hidden=k!=='inspect'
- if(k==='grill'&&!occupied('0,1')&&!state.plans.some(p=>p.k==='0,1')&&Math.abs(view.screen('0,1')[1]-canvas.clientHeight/2)<canvas.clientHeight*.24&&Math.abs(view.screen('0,1')[0]-canvas.clientWidth/2)<canvas.clientWidth*.35)marks=['0,1']
+
  for(const el of $('slots').children)el.setAttribute('aria-pressed',el.id===mode)
  update()
 }
@@ -115,10 +116,15 @@ function update(){
  text('count',loaded+' / '+total)
  $('fill').style.width=loaded/total*100+'%'
  const k=marks[0]
- if(mode==='remove')action('Salvage',k?'Remove '+name(k)+' and its stock? Shared site.':'Tap any building. A bot recovers the alloy.','Remove',!occupied(k))
- else if(mode!=='inspect'){
+ if(mode==='remove'){
+  const error=k?checkPlan(s,{action:'remove',cells:marks}).error:''
+  action('Salvage',k?error||'Remove '+name(k)+' and its stock? Shared site.':'Tap a completed building. A bot recovers the alloy.','Remove',!online||!k||!!error)
+ }else if(mode!=='inspect'){
   const bill=types[mode].cost*Math.max(1,marks.length-Number(mode==='belt'))
-  action(types[mode].label+' · '+bill+' of '+s.stock+' alloy',mode==='belt'||!k?types[mode].desc:['road','belt'].includes(mode)?marks.length+' tiles · two-way path':(terrain[k].rich?'Rich soil':'Grassland')+' · Tap another tile to move','Place',!k||s.stock<bill||(mode==='belt'?marks.length<2:marks.some(key=>occupied(key)||s.plans.some(p=>p.k===key))))
+  const error=k?checkPlan(s,{action:'build',type:mode,cells:marks}).error:''
+  const hint=mode==='belt'?'Drag from a producing machine to its matching input.':mode==='road'?'Drag across free land to draw roads.':'Tap your preferred plot to preview the building.'
+  const selected=mode==='belt'||mode==='road'?marks.length+' tiles · '+(mode==='belt'?'one-way cargo':'two-way path'):(terrain[k]?.rich?'Rich soil':'Grassland')+' · Ready to build'
+  action(types[mode].label+' · '+bill+' of '+s.stock+' alloy',!online?'Offline · placement paused':!k?hint:error||selected,'Place',!online||!k||!!error)
  }else if(inspect){
   const b=s.structures[inspect],v=terrain[inspect],plan=s.plans.find(p=>p.k===inspect)
   if(plan)action(types[plan.type].label,plan.bot?'Bot '+plan.bot+' · '+(plan.remove?'Salvaging':'Building'):'Waiting for a free bot')
@@ -159,7 +165,7 @@ $('east').onclick=()=>{view.home('10,-2');$('panel').close()}
 $('center').onclick=()=>view.home()
 $('cancel').onclick=()=>choose('inspect')
 $('ok').onclick=()=>{
- if(mode!=='inspect')submit({action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice()})
+ if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice()};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
  else if(inspect){const k=inspect;choose('remove');marks=[k];update()}
 
  else open($('ok').textContent==='Fleet'?'Fleet':'Workers')
@@ -251,9 +257,7 @@ canvas.onpointerup=e=>{
  if(!drag.moved&&!['road','belt'].includes(mode)){
   const k=pick(e.clientX,e.clientY)
   if(mode==='inspect')inspect=k
-  else if(!k||!!occupied(k)!== (mode==='remove')||state.plans.some(p=>p.k===k)){
-   marks=[];notify(mode==='remove'?'Tap a completed site':'Choose unoccupied land')
-  }else marks=[k]
+  else if(!k){marks=[];notify('Choose reachable land')}else marks=[k]
  }
  drag=null;update()
 }
