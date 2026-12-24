@@ -81,6 +81,16 @@ header{display:flex;gap:7px;align-items:center}
 .first-person header,.first-person footer{display:none}
 #pov{position:absolute;z-index:5;left:10px;right:10px;bottom:15px;display:grid;gap:8px;justify-items:center;pointer-events:none;color:white;text-shadow:0 1px 3px #10232d}
 #pov button{pointer-events:auto;background:#173544;color:#fff;padding:6px 12px;border-radius:10px}
+#explore{position:absolute;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:3;min-height:44px;padding:0 12px}
+.first-person #explore{display:none}
+#walkpad{display:none;pointer-events:auto;touch-action:none;grid-template-columns:repeat(3,54px);gap:5px;justify-self:start}
+#walkpad button{touch-action:none;min-height:54px;font-size:23px;background:#173544e8}
+#walkpad button[data-held=true]{background:#087344}
+#walkpad button:first-child{grid-column:2}
+#walkpad button:nth-child(2){grid-column:1}
+#walkhint-touch{display:none}
+@media(any-pointer:coarse){#walkpad{display:grid}#walkhint-touch{display:block}#walkhint-keys{display:none}#pov{bottom:max(15px,env(safe-area-inset-bottom))}}
+
 #crosshair{position:absolute;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none;display:none}
 .first-person #crosshair{display:block}#crosshair:before,#crosshair:after{content:'';position:absolute;background:white;box-shadow:0 0 2px #172e39}#crosshair:before{width:14px;height:2px;top:6px}#crosshair:after{width:2px;height:14px;left:6px}
 </style>
@@ -90,6 +100,7 @@ header{display:flex;gap:7px;align-items:center}
 <button id="flight" class="card row"><span data-icon="list"></span><div class="grow"><div class="row"><span id="fleetname" class="grow">Connecting</span><span id="count"></span></div><div class="track"><div id="fill"></div></div></div><span id="clock">–:–</span></button>
 <nav id="resources" class="card"><span data-icon="wheat"></span><b id="wheat">0</b><span data-icon="tomato"></span><b id="tomato">0</b><span data-icon="burger"></span><b id="burger">0</b></nav>
 </header>
+<button id="explore" class="card" aria-label="Explore Mars in first person">Explore</button>
 <div id="flag" hidden></div><div id="toast" role="status" hidden></div>
 <footer>
 <section id="actions" class="row card dark"><div class="grow"><small id="mode"></small><div id="detail">Connecting to the local planet…</div></div><button id="quick" hidden></button></section>
@@ -99,5 +110,5 @@ header{display:flex;gap:7px;align-items:center}
 <div class="row" id="controls" hidden><button class="card" id="cancel">✕ Cancel</button><button class="card" id="ok">Place</button></div>
 </footer>
 <dialog id="panel" class="card"><h2 id="title"></h2><div id="copy"></div><button hidden id="sign">Accept contract</button><button id="jobs">Worker assignments</button><button id="east">Visit east valley</button><button id="close">Close</button></dialog>
-<span id="crosshair" aria-hidden="true"></span><div id="pov" hidden><span>WASD · Click to look · V to return</span><button id="exitpov">Return to map (V)</button></div><div id="turn">Turn your phone upright to play</div>
+<span id="crosshair" aria-hidden="true"></span><div id="pov" hidden><span id="walkhint-keys">WASD · Click to look · V to return</span><span id="walkhint-touch">Hold to walk · Drag the world to look</span><div id="walkpad" aria-label="Movement controls"><button data-walk="KeyW" aria-label="Walk forward">↑</button><button data-walk="KeyA" aria-label="Walk left">←</button><button data-walk="KeyS" aria-label="Walk backward">↓</button><button data-walk="KeyD" aria-label="Walk right">→</button></div><button id="exitpov">Return to map</button></div><div id="turn">Turn your phone upright to play</div>
 </main><script type="module" src="/app.js"></script></html>

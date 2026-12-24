@@ -1,4 +1,5 @@
 import {makeView} from './view.js'
+import {MovementInput} from './movement-input.js'
 import {terrain,types,valid,duration,capacity} from './world.mjs'
 const $=id=>document.getElementById(id)
 const shapes={
@@ -39,7 +40,7 @@ let view
 try{view=makeView(canvas)}catch(e){$('detail').textContent='This build needs WebGL 2. Open it in Safari or Chrome.';throw e}
 let state,stamp=0,mode='inspect',cat='Food',marks=[],inspect,drag,pinch,waiting=false,online=false,toastTimer,dialog='',lastFleet
 const categories={Farm:['farm','garden'],Process:['grill','mill','oven','garage'],Route:['belt','road','remove'],Storage:['storage','port']}
-const occupied=k=>state.structures[k]||state.belts.find(l=>l.path.slice(1,-1).includes(k))
+const occupied=k=>state?.structures[k]||state?.belts.find(l=>l.path.slice(1,-1).includes(k))
 const names={inspect:'Inspect',remove:'Salvage'}
 const text=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
 function notify(msg){text('toast',msg);$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2600)}
@@ -146,7 +147,7 @@ function dialogContent(){
   body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
  }else if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+'</b> · '+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
- }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan and pinch to zoom. On Mac, press V for first-person walking, WASD to move, click and move the mouse or drag to look, V to return. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
+ }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan and pinch to zoom. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if($('copy').innerHTML!==body)$('copy').innerHTML=body
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
@@ -164,13 +165,22 @@ $('ok').onclick=()=>{
  else open($('ok').textContent==='Fleet'?'Fleet':'Workers')
 }
 const touches=new Map()
-const walkKeys=new Set()
+const walkInput=new MovementInput()
 let firstPerson=false,lookDrag=null
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD'])
+const walkButtons=[...document.querySelectorAll('[data-walk]')]
+function refreshWalkButtons(){for(const b of walkButtons)b.dataset.held=String(walkInput.active().has(b.dataset.walk))}
+function clearWalk(){walkInput.clear();refreshWalkButtons()}
+for(const b of walkButtons){
+ b.onpointerdown=e=>{if(!firstPerson)return;e.preventDefault();b.setPointerCapture(e.pointerId);walkInput.start(e.pointerId,b.dataset.walk);refreshWalkButtons()}
+ const stop=e=>{walkInput.end(e.pointerId);refreshWalkButtons()}
+ b.onpointerup=stop;b.onpointercancel=stop;b.onlostpointercapture=stop
+ b.oncontextmenu=e=>e.preventDefault()
+}
 function toggleView(){
  if(!state||$('panel').open)return
  if(firstPerson){
-  firstPerson=false;view.leave();walkKeys.clear();lookDrag=null
+  firstPerson=false;view.leave();clearWalk();lookDrag=null
   if(document.pointerLockElement===canvas)document.exitPointerLock?.()
  }else{
   if(!view.enter(state)){notify('No walkable ground near this viewpoint');return}
@@ -184,14 +194,15 @@ function editable(el){return !!el?.closest?.('input, textarea, select, [contente
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||editable(e.target)||$('panel').open)return
  if(e.code==='KeyV'&&!e.repeat){e.preventDefault();toggleView()}
- else if(firstPerson&&movement.has(e.code)){e.preventDefault();walkKeys.add(e.code)}
+ else if(firstPerson&&movement.has(e.code)){e.preventDefault();walkInput.press(e.code)}
 })
-document.addEventListener('keyup',e=>walkKeys.delete(e.code))
-window.addEventListener('blur',()=>{walkKeys.clear();lookDrag=null})
-document.addEventListener('visibilitychange',()=>walkKeys.clear())
+document.addEventListener('keyup',e=>walkInput.release(e.code))
+window.addEventListener('blur',()=>{clearWalk();lookDrag=null})
+document.addEventListener('visibilitychange',()=>clearWalk())
 document.addEventListener('mousemove',e=>{if(firstPerson&&document.pointerLockElement===canvas)view.aim(e.movementX,e.movementY)})
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)walkKeys.clear()})
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)clearWalk()})
 $('exitpov').onclick=toggleView
+$('explore').onclick=toggleView
 
 function measure(){const [a,b]=[...touches.values()];return [Math.hypot(a.x-b.x,a.y-b.y),(a.x+b.x)/2,(a.y+b.y)/2]}
 function pick(x,y){const r=canvas.getBoundingClientRect();return view.pick(x-r.left,y-r.top,state,!['inspect','remove'].includes(mode))}
@@ -199,8 +210,9 @@ canvas.onpointerdown=e=>{
  if(!state)return
  if(firstPerson){
   // Drag-look is a supported input in addition to pointer lock (no synthetic events).
-  lookDrag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
-  if(document.pointerLockElement!==canvas&&canvas.requestPointerLock){try{canvas.requestPointerLock()?.catch(()=>{})}catch{}}
+  if(lookDrag)return
+  lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
+  if(e.pointerType==='mouse'&&document.pointerLockElement!==canvas&&canvas.requestPointerLock){try{canvas.requestPointerLock()?.catch(()=>{})}catch{}}
   return
  }
  const x=e.clientX,y=e.clientY
@@ -210,7 +222,7 @@ canvas.onpointerdown=e=>{
  if(['road','belt'].includes(mode)){const k=pick(x,y);marks=k?[k]:[];update()}
 }
 canvas.onpointermove=e=>{
- if(firstPerson){if(lookDrag&&document.pointerLockElement!==canvas){view.aim(e.clientX-lookDrag.x,e.clientY-lookDrag.y);lookDrag={x:e.clientX,y:e.clientY}}return}
+ if(firstPerson){if(lookDrag?.id===e.pointerId&&document.pointerLockElement!==canvas){view.aim(e.clientX-lookDrag.x,e.clientY-lookDrag.y);lookDrag={id:e.pointerId,x:e.clientX,y:e.clientY}}return}
  if(!touches.has(e.pointerId))return
  const x=e.clientX,y=e.clientY
  touches.set(e.pointerId,{x,y})
@@ -233,7 +245,7 @@ canvas.onpointermove=e=>{
  drag.x=x;drag.y=y
 }
 canvas.onpointerup=e=>{
- if(firstPerson){lookDrag=null;return}
+ if(firstPerson){if(lookDrag?.id===e.pointerId)lookDrag=null;return}
  canvas.onpointermove(e);touches.delete(e.pointerId)
  if(!drag)return
  if(!drag.moved&&!['road','belt'].includes(mode)){
@@ -245,7 +257,7 @@ canvas.onpointerup=e=>{
  }
  drag=null;update()
 }
-canvas.onpointercancel=e=>{lookDrag=null;touches.delete(e.pointerId);drag=null}
+canvas.onpointercancel=e=>{if(lookDrag?.id===e.pointerId)lookDrag=null;touches.delete(e.pointerId);drag=null}
 canvas.onwheel=e=>{e.preventDefault();view.pan(0,0,Math.exp(-e.deltaY*.001))}
 let last=0,previousFrame=0,renderedFrame=0
 function frame(ms){
@@ -261,7 +273,7 @@ function frame(ms){
    $('flag').style.left=x+'px';$('flag').style.top=y+'px'
    text('flag',focus?(state.structures[flag]?name(flag):mode==='inspect'?'Land':types[mode]?.label):'Rich soil')
   }
-  if(firstPerson)view.advance(walkKeys,dt,state)
+  if(firstPerson)view.advance(walkInput.active(),dt,state)
   view.render(state,now(),firstPerson?[]:inspect?[inspect]:marks,firstPerson||mode==='inspect'?false:mode,ms/1000)
  }
  requestAnimationFrame(frame)
