@@ -1,3 +1,4 @@
+import {spawnWalk,walk,look} from './walking.js'
 import {makeWater} from './water.js'
 import {visible,anchor} from './surface.js'
 import * as T from 'three'
@@ -12,6 +13,8 @@ export function makeView(canvas){
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,900)
  scene.background=new T.Color(0x319cbe)
+ const povCamera=new T.PerspectiveCamera(67,1,.08,84)
+ let walking=null
  const sun=new T.DirectionalLight(0xffe6bc,2.4)
  sun.position.set(-36,54,23);sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:.1,far:180})
@@ -53,7 +56,7 @@ export function makeView(canvas){
  const paint={farm:0xe8a02a,grill:gold,mill:0xd98622,oven:orange,port:blue,garage:0x528cc4,road:0xe4c077}
  function rebuild(s){
   const p=fixed.put
-  const {columns,props}=visible(cx,cz,w/scale/2,extent,cos,sin)
+  const {columns,props}=walking?visible(walking.x,walking.z,56,56,1,0):visible(cx,cz,w/scale/2,extent,cos,sin)
   fixed.reset();floor.reset()
   water.update(columns,p)
   for(const {tint,x,z,y,east,south,water:wet} of columns){
@@ -214,9 +217,11 @@ export function makeView(canvas){
   camera.lookAt(cx,0,cz)
   camera.left=-w/2/scale;camera.right=-camera.left;camera.top=cy/scale;camera.bottom=(cy-h)/scale
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  povCamera.aspect=w/Math.max(1,h);povCamera.updateProjectionMatrix()
  }
  resize()
  function pan(dx,dy,factor=1){
+  if(walking)return
   cx=Math.max(-65,Math.min(80,cx-(dx*cos+dy*sin/tilt)/scale))
   cz=Math.max(-62,Math.min(62,cz-(-dx*sin+dy*cos/tilt)/scale))
   zoom=Math.max(.56,Math.min(2,zoom*factor));updateCam()
@@ -249,12 +254,20 @@ export function makeView(canvas){
   return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,h:a.h+(b.h-a.h)*f}
  }
  let oldX=0,oldZ=0,oldExtent=0,oldHalf=0
+ function enter(s){
+  walking=spawnWalk(cx,cz,s.structures);if(!walking)return false
+  walking.yaw=angle;dirty=true;scene.fog=new T.Fog(0x319cbe,35,67);return true
+ }
+ function leave(){walking=null;dirty=true;scene.fog=null;updateCam()}
+ function advance(keys,dt,s){if(walking)walk(walking,keys,dt,s.structures)}
+ function aim(dx,dy){if(walking)look(walking,dx,dy)}
  function render(s,time,marks,building,waterTime=time){
   water.tick(waterTime)
   if(w!==canvas.clientWidth||h!==canvas.clientHeight)resize()
   const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
-  if(dirty||w/scale/2>oldHalf+4||last!==key||Math.hypot(cx-oldX,cz-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
-   dirty=false;oldHalf=w/scale/2;last=key;oldX=cx;oldZ=cz;oldExtent=extent;rebuild(s)
+  const focusX=walking?.x??cx,focusZ=walking?.z??cz
+  if(dirty||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
+   dirty=false;oldHalf=w/scale/2;last=key;oldX=focusX;oldZ=focusZ;oldExtent=extent;rebuild(s)
   }
   live.reset()
   const p=live.put,t=time%10000
@@ -345,7 +358,13 @@ export function makeView(canvas){
    }
    if(work)for(let i=0;i<4;i++)box(gold,Math.sin(i*15+t)*1.25,1+(t*3+i*.3)%1.3,.77,.13,.15,.12)
   }
-  live.end();renderer.render(scene,camera)
+  live.end();
+  if(walking){
+   povCamera.position.set(walking.x,walking.y,walking.z)
+   povCamera.rotation.set(walking.pitch,walking.yaw,0,'YXZ')
+   povCamera.updateMatrixWorld()
+  }
+  renderer.render(scene,walking?povCamera:camera)
  }
- return {pan,pick,render,screen,home(k="0,0"){cx=terrain[k].x;cz=terrain[k].z;zoom=1;updateCam()}}
+ return {pan,pick,render,screen,enter,leave,advance,aim,home(k="0,0"){cx=terrain[k].x;cz=terrain[k].z;zoom=1;updateCam()}}
 }

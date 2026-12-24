@@ -14,6 +14,8 @@ Build a burger factory in a shared district on green Mars. Robots haul ingredien
 
 The world has two playable valleys. The camera streams surrounding scenery beyond the buildable district. Planet-wide traversal is still in development.
 
+On Mac, press **V** to toggle first-person exploration. Move with **WASD**, click and move the mouse or drag to look, and press **V** again to restore the map view. The camera does not modify the shared world. Walking is limited to the currently rendered valley area.
+
 Water follows the channels and drops between voxel elevations. Enable reduced motion in your operating system to freeze water animation.
 
 ## Run locally
@@ -41,12 +43,12 @@ npm run test:surface
 node tests/release.mjs
 ```
 
-The last command checks the compiled Worker against the published version 13 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
+The last command checks the compiled Worker against the published version 14 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
 
 | Source | Responsibility |
 | --- | --- |
 | index.html, app.js | Touch controls, menus, client synchronization |
-| view.js, surface.js, water.js | Three.js instances, terrain chunks, prop anchoring |
+| view.js, surface.js, water.js, walking.js | Three.js instances, terrain chunks, prop anchoring |
 | world.mjs, mars/planet.mjs | Six-way routes, recipes, Mars coordinates and voxel sampling |
 | sim.mjs, mars/simulation.mjs | Worker jobs, logistics, deadlines and operator accounts |
 | worker.js | HTTP entry point, authoritative clock and optimistic writes |
@@ -57,6 +59,6 @@ For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `
 
 ## Release and licensing
 
-Version 13 corresponds to source revision `5416a912eb3358c863d48f06f573c7f2fdbd6c7b` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
+Version 14 corresponds to source revision `998bc7d09ae3780a4d226c09db04a292b9727a56` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
 
 Original code, procedural models, terrain and inline SVG artwork are available under the [MIT license](LICENSE). All graphics are generated from source. Three.js is distributed under [its MIT license](THREE-LICENSE). The esbuild build tool uses [MIT](ESBUILD-LICENSE). Preserve the applicable notices when redistributing. The package is marked private to prevent accidental npm publication. You can fork, modify, host and redistribute the game.

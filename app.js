@@ -21,7 +21,7 @@ function icon(k){
  const tomato='<circle fill="#e52b12" cx="12" cy="14" r="9"/><path fill="#4a9918" d="M12 7l7-3-3 5 4 3-8-2-6 2 2-4-4-4 7 3V1h2z"/><circle fill="white" cx="7" cy="13" r="1.5"/>'
  const machine='<path fill="#944619" d="M2 10l13-5 7 3v12l-8 3-12-3z"/><path fill="#fff1d2" d="M2 8l7-4 13 3-8 4z"/><path fill="#ffaf27" d="M14 11l8-4v12l-8 4z"/><path fill="#eee7d0" d="M2 8l12 3v12L2 20z"/><path fill="#3c4448" d="M4 13l8 2v6l-8-2z"/><path fill="#ff9518" d="M5 15l6 1v3l-6-1z"/>'
  const belt='<path fill="#e78b17" d="M1 16l14-10 8 3v4L9 23l-8-3z"/><path fill="#3d4347" d="M1 16L15 6l8 3L9 19z"/><path stroke="#d7d0c0" d="M5 14l7 3m-4-5 7 3m-4-5 7 3m-4-5 7 3"/>'
-
+ 
  const art={
  alloy:'<path fill="#bcdbe6" d="M2 14l5-8h14l-5 8z"/><path fill="#6ba6c4" d="M2 14h14v5H2zm14 0 5-8v5l-5 8z"/>',
  bot:'<rect x="2" y="6" width="20" height="15" rx="4" fill="#ffb332"/><rect x="5" y="10" width="14" height="7" rx="3" fill="#153044"/><path stroke="#bafbf2" d="M9 13v1m6-1v1"/><path stroke="#ffb332" d="M12 3v3"/>',
@@ -146,7 +146,7 @@ function dialogContent(){
   body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
  }else if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+'</b> · '+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
- }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan and pinch to zoom. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
+ }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan and pinch to zoom. On Mac, press V for first-person walking, WASD to move, click and move the mouse or drag to look, V to return. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if($('copy').innerHTML!==body)$('copy').innerHTML=body
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
@@ -164,10 +164,45 @@ $('ok').onclick=()=>{
  else open($('ok').textContent==='Fleet'?'Fleet':'Workers')
 }
 const touches=new Map()
+const walkKeys=new Set()
+let firstPerson=false,lookDrag=null
+const movement=new Set(['KeyW','KeyA','KeyS','KeyD'])
+function toggleView(){
+ if(!state||$('panel').open)return
+ if(firstPerson){
+  firstPerson=false;view.leave();walkKeys.clear();lookDrag=null
+  if(document.pointerLockElement===canvas)document.exitPointerLock?.()
+ }else{
+  if(!view.enter(state)){notify('No walkable ground near this viewpoint');return}
+  firstPerson=true;touches.clear();drag=null;pinch=null
+ }
+ document.querySelector('main').classList.toggle('first-person',firstPerson)
+ $('pov').hidden=!firstPerson
+ canvas.setAttribute('aria-label',firstPerson?'First-person Mars view. WASD to walk; click and move the mouse to look. V to return.':'Mars factory. Drag to pan, pinch to zoom. Tap a machine to inspect.')
+}
+function editable(el){return !!el?.closest?.('input, textarea, select, [contenteditable=true]')}
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||editable(e.target)||$('panel').open)return
+ if(e.code==='KeyV'&&!e.repeat){e.preventDefault();toggleView()}
+ else if(firstPerson&&movement.has(e.code)){e.preventDefault();walkKeys.add(e.code)}
+})
+document.addEventListener('keyup',e=>walkKeys.delete(e.code))
+window.addEventListener('blur',()=>{walkKeys.clear();lookDrag=null})
+document.addEventListener('visibilitychange',()=>walkKeys.clear())
+document.addEventListener('mousemove',e=>{if(firstPerson&&document.pointerLockElement===canvas)view.aim(e.movementX,e.movementY)})
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas)walkKeys.clear()})
+$('exitpov').onclick=toggleView
+
 function measure(){const [a,b]=[...touches.values()];return [Math.hypot(a.x-b.x,a.y-b.y),(a.x+b.x)/2,(a.y+b.y)/2]}
 function pick(x,y){const r=canvas.getBoundingClientRect();return view.pick(x-r.left,y-r.top,state,!['inspect','remove'].includes(mode))}
 canvas.onpointerdown=e=>{
  if(!state)return
+ if(firstPerson){
+  // Drag-look is a supported input in addition to pointer lock (no synthetic events).
+  lookDrag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
+  if(document.pointerLockElement!==canvas&&canvas.requestPointerLock){try{canvas.requestPointerLock()?.catch(()=>{})}catch{}}
+  return
+ }
  const x=e.clientX,y=e.clientY
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x,y})
  if(touches.size>1){drag=null;pinch=measure();return}
@@ -175,6 +210,7 @@ canvas.onpointerdown=e=>{
  if(['road','belt'].includes(mode)){const k=pick(x,y);marks=k?[k]:[];update()}
 }
 canvas.onpointermove=e=>{
+ if(firstPerson){if(lookDrag&&document.pointerLockElement!==canvas){view.aim(e.clientX-lookDrag.x,e.clientY-lookDrag.y);lookDrag={x:e.clientX,y:e.clientY}}return}
  if(!touches.has(e.pointerId))return
  const x=e.clientX,y=e.clientY
  touches.set(e.pointerId,{x,y})
@@ -197,6 +233,7 @@ canvas.onpointermove=e=>{
  drag.x=x;drag.y=y
 }
 canvas.onpointerup=e=>{
+ if(firstPerson){lookDrag=null;return}
  canvas.onpointermove(e);touches.delete(e.pointerId)
  if(!drag)return
  if(!drag.moved&&!['road','belt'].includes(mode)){
@@ -208,21 +245,24 @@ canvas.onpointerup=e=>{
  }
  drag=null;update()
 }
-canvas.onpointercancel=e=>{touches.delete(e.pointerId);drag=null}
+canvas.onpointercancel=e=>{lookDrag=null;touches.delete(e.pointerId);drag=null}
 canvas.onwheel=e=>{e.preventDefault();view.pan(0,0,Math.exp(-e.deltaY*.001))}
-let last=0
+let last=0,previousFrame=0,renderedFrame=0
 function frame(ms){
+ if(firstPerson&&ms-renderedFrame<1000/60-.5){requestAnimationFrame(frame);return}
+ const dt=previousFrame?Math.min(.1,(ms-previousFrame)/1000):0;previousFrame=ms;renderedFrame=ms
  if(state){
   if(ms-last>200){last=ms;update()}
   const focus=marks[0]||inspect
   const flag=mode==='belt'?null:focus||((mode==='farm'||(!state.sent&&!state.plans.length&&mode==='inspect'))&&!Object.values(state.structures).some(b=>b.type==='farm')?'-2,0':null)
-  $('flag').hidden=!flag
-  if(flag){
+  $('flag').hidden=firstPerson||!flag
+  if(flag&&!firstPerson){
    const [x,y]=view.screen(flag,state.structures[flag]||mode==='grill'?6.4:1.7)
    $('flag').style.left=x+'px';$('flag').style.top=y+'px'
    text('flag',focus?(state.structures[flag]?name(flag):mode==='inspect'?'Land':types[mode]?.label):'Rich soil')
   }
-  view.render(state,now(),inspect?[inspect]:marks,mode==='inspect'?false:mode,ms/1000)
+  if(firstPerson)view.advance(walkKeys,dt,state)
+  view.render(state,now(),firstPerson?[]:inspect?[inspect]:marks,firstPerson||mode==='inspect'?false:mode,ms/1000)
  }
  requestAnimationFrame(frame)
 }

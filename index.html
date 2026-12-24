@@ -78,6 +78,11 @@ header{display:flex;gap:7px;align-items:center}
 #ok{background:#008344;color:white;border:2px solid white;flex:1.35!important}
 #ok:disabled{background:#516c60}
 @media(max-width:385px){#flight svg{display:none}#resources{gap:4px;padding:4px}#resources svg{width:17px}#tabs button:after{content:''}}
+.first-person header,.first-person footer{display:none}
+#pov{position:absolute;z-index:5;left:10px;right:10px;bottom:15px;display:grid;gap:8px;justify-items:center;pointer-events:none;color:white;text-shadow:0 1px 3px #10232d}
+#pov button{pointer-events:auto;background:#173544;color:#fff;padding:6px 12px;border-radius:10px}
+#crosshair{position:absolute;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none;display:none}
+.first-person #crosshair{display:block}#crosshair:before,#crosshair:after{content:'';position:absolute;background:white;box-shadow:0 0 2px #172e39}#crosshair:before{width:14px;height:2px;top:6px}#crosshair:after{width:2px;height:14px;left:6px}
 </style>
 <main>
 <canvas id="map" aria-label="Mars factory. Drag to pan, pinch to zoom. Tap a machine to inspect."></canvas>
@@ -94,5 +99,5 @@ header{display:flex;gap:7px;align-items:center}
 <div class="row" id="controls" hidden><button class="card" id="cancel">✕ Cancel</button><button class="card" id="ok">Place</button></div>
 </footer>
 <dialog id="panel" class="card"><h2 id="title"></h2><div id="copy"></div><button hidden id="sign">Accept contract</button><button id="jobs">Worker assignments</button><button id="east">Visit east valley</button><button id="close">Close</button></dialog>
-<div id="turn">Turn your phone upright to play</div>
+<span id="crosshair" aria-hidden="true"></span><div id="pov" hidden><span>WASD · Click to look · V to return</span><button id="exitpov">Return to map (V)</button></div><div id="turn">Turn your phone upright to play</div>
 </main><script type="module" src="/app.js"></script></html>
