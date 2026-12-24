@@ -3,7 +3,8 @@ import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
 import {checkPlan} from './construction.mjs'
 import {cliffFaces,roadStripeLength} from './visual-geometry.mjs'
-import {visible,anchor} from './surface.js'
+import {visible} from './surface.js'
+import {scenery,reservedScenery,seeded} from './scenery.mjs'
 import * as T from 'three'
 import {terrain,keys,types,spacing,dirs} from './world.mjs'
 const steel=0x284859,shade=0x213445,metal=0x87a9ad,white=0xfff6d8,gold=0xffbe35,orange=0xe95c24,cyan=0x47e9e3,blue=0x128194
@@ -54,7 +55,6 @@ export function makeView(canvas){
   }}
  }
  const floor=layer(false),fixed=layer(true),live=layer(false)
- function rnd(seed){return ()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}}
  const water=makeWater(scene)
  const paint={farm:0xe8a02a,grill:gold,mill:0xd98622,oven:orange,port:blue,garage:0x528cc4,road:0xe4c077}
  function rebuild(s){
@@ -73,37 +73,13 @@ export function makeView(canvas){
   }
   for(const {k,x,z,h,forest,water:wet} of props){
    if(wet)continue
-   const rr=rnd(Math.round(x*13+z*541+170000))
+   const rr=seeded(Math.round(x*13+z*541+170000))
    const t=s.structures[k]?.type
    const part=(g,col,a,y,b,...args)=>p(g,col,x+a,h+y,z+b,...args)
    const box=(...a)=>part('b',...a),disc=(...a)=>part('c',...a)
    if(!t){
-    if(['-1,2','2,-3','-2,2','2,2','3,-1','0,3','3,1','-2,-1','-2,4'].includes(k)&&!s.plans.some(a=>a.k===k)){
-     for(let i=0;i<3;i++){
-      const a=1.36*(i%2)-1.4,b=i>1?-.7:.7
-      box(0xc87829,a,.61,b,1.31,1.22,1.28)
-      for(const d of [-.49,.49])box(0xffbf57,a+d,.62,b,.14,1.3,1.34)
-      box(white,a,.81,b+.65,.46,.29,.04)
-     }
-     box(steel,1.7,1.5,1.53,.2,3,.2);box(gold,1.7,3.05,1.53,.57,.84,.57)
-     box(white,1.7,3.07,1.53,.62,.48,.62);box(steel,1.7,3.59,1.53,.71,.24,.71)
-    }
-    if(forest&&!s.plans.some(a=>a.k===k)){
-     for(let i=0;i<4;i++){
-      const [a,b]=anchor(x,z,rr()*4-2,rr()*4-2,h),size=.58+rr()*.55
-      box(0x88502e,a,1.1,b,.48,2.2,.48)
-      for(let j=0;j<3;j++){
-       const w=size*(2.15-.48*j)
-       box([0x187852,0x309353,0x65b84f][j],a,size*(1.9+j*.88),b,w,1.24*size,w)
-      }
-     }
-    }else{
-     for(let i=0;i<4;i++){
-      const [a,b]=anchor(x,z,rr()*4.6-2.3,rr()*4.6-2.3,h)
-      box(rr()>.45?0x619940:0xb6da61,a,.085,b,.17,.22+rr()*.16,.16,rr(),rr()-.5)
-      if(rr()<.34)box(rr()<.5?white:0xff9a32,a,.31,b,.19,.15,.19)
-     }
-     if(rr()<.18)for(let i=0;i<3;i++)box(0x83968a,rr()*2-1,.17,rr()*2-1,.5+rr(),rr()*.72,.5+rr(),rr())
+    if(!reservedScenery(k,s.structures,s.plans,s.belts))for(const part of scenery({k,x,z,h,forest,water:wet})){
+     p('b',part.tint,part.x,part.y,part.z,part.w,part.h,part.d,part.yaw,part.roll)
     }
     continue
    }
@@ -259,11 +235,11 @@ export function makeView(canvas){
  }
  let oldX=0,oldZ=0,oldExtent=0,oldHalf=0
  function enter(s){
-  walking=spawnWalk(cx,cz,s.structures);if(!walking)return false
+  walking=spawnWalk(cx,cz,s.structures,s.plans,s.belts);if(!walking)return false
   walking.yaw=angle;dirty=true;scene.fog=new T.Fog(0x319cbe,35,67);return true
  }
  function leave(){walking=null;dirty=true;scene.fog=null;updateCam()}
- function advance(keys,dt,s){if(walking)walk(walking,keys,dt,s.structures)}
+ function advance(keys,dt,s){if(walking)walk(walking,keys,dt,s.structures,s.plans,s.belts)}
  function aim(dx,dy){if(walking)look(walking,dx,dy)}
  function render(s,time,marks,building,waterTime=time){
   water.tick(waterTime)

@@ -13,3 +13,11 @@ test('water, cliffs, building boundaries and far edge are blocked',()=>{
  const wet=Object.values(terrain).find(t=>t.water);assert.equal(walkable(wet.x,wet.z),false);assert.equal(walkable(0,0,{'0,0':{type:'oven'}}),false);assert.equal(walkable(1000,0),false);assert.equal(walkable(0,0,{},ground(0,0)+5),false)
 })
 test('pitch bounded and yaw changes with horizontal look',()=>{const p=spawnWalk(0,0);look(p,100,10000);assert.ok(p.yaw<0);assert.equal(p.pitch,-1.35);look(p,0,-20000);assert.equal(p.pitch,1.35)})
+
+test('new shared structure cannot leave a stationary camera stuck inside geometry',()=>{
+ const p=spawnWalk(0,0),yaw=p.yaw=.7,pitch=p.pitch=.3
+ const structures={'0,0':{type:'grill'}}
+ walk(p,new Set(),0,structures)
+ assert(walkable(p.x,p.z,structures));assert.equal(p.y,ground(p.x,p.z)+EYE_HEIGHT)
+ assert.equal(p.yaw,yaw);assert.equal(p.pitch,pitch)
+})

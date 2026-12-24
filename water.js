@@ -66,6 +66,7 @@ export function waterData(columns){
 }
 
 const vertexShader=`
+#include <fog_pars_vertex>
 attribute vec3 distances;
 attribute vec2 flow;
 attribute vec2 face;
@@ -82,9 +83,12 @@ void main(){
   world.xz+=flow*(.12+age*(.45+distances.x*.6));
   world.y+=.04+age*(1.-age)*(1.2+distances.x*2.1);
  }
- gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
+ vec4 mvPosition=modelViewMatrix*vec4(world,1.);
+ gl_Position=projectionMatrix*mvPosition;
+ #include <fog_vertex>
 }`
 const fragmentShader=`
+#include <fog_pars_fragment>
 varying vec3 world,edge;
 varying vec2 current,fall;
 uniform float clock;
@@ -138,12 +142,13 @@ void main(){
   col+=vec3(.12,.21,.18)*smoothstep(.58,.99,curl)*(1.-smoothstep(.3,2.1,edge.y));
  }
  gl_FragColor=vec4(col,1.);
+ #include <fog_fragment>
 }`
 
 export function makeWater(scene){
  const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
  const clock={value:0}
- const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{clock},side:T.DoubleSide})
+ const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),clock},fog:true,side:T.DoubleSide})
  const mesh=new T.Mesh(new T.BufferGeometry(),material)
  mesh.frustumCulled=false
  scene.add(mesh)

@@ -53,6 +53,8 @@ test('one water mesh, no geometry churn per tick and live reduced motion',()=>{
   water.update(columns,()=>{})
   assert.equal(scene.children.length,1)
   const [mesh]=scene.children,geo=mesh.geometry
+  assert(mesh.material.fog)
+  assert(mesh.material.uniforms.fogColor&&mesh.material.uniforms.fogNear&&mesh.material.uniforms.fogFar)
   water.tick(4.3)
   assert.equal(mesh.material.uniforms.clock.value,4.3)
   motion.matches=true
