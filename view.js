@@ -4,6 +4,7 @@ import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
 import {checkPlan} from './construction.mjs'
 import {cliffFaces} from './visual-geometry.mjs'
+import {completedBuilds,routeSegments} from './build-feedback.mjs'
 import {buildingModel} from './building-model.mjs'
 import {visible,sample,top} from './surface.js'
 import {makePlanetOverview} from './planet-overview.js'
@@ -64,6 +65,9 @@ export function makeView(canvas){
   }}
  }
  const floor=layer(false),fixed=layer(true),live=layer(false)
+ const previewColor=new T.Color(),previewTint=new T.Color(0x71e8c1)
+ const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)")
+ let previousWorld,finished=[]
  const water=makeWater(scene)
  function rebuild(s){
   const p=fixed.put
@@ -215,6 +219,12 @@ export function makeView(canvas){
  function advance(keys,dt,s){if(walking)walk(walking,keys,dt,s.structures,s.plans,s.belts)}
  function aim(dx,dy){if(walking)look(walking,dx,dy)}
  function render(s,time,marks,building,waterTime=time){
+  if(previousWorld!==s){
+   if(!planet&&!reducedMotion.matches)for(const plan of completedBuilds(previousWorld,s))finished.push({plan,at:waterTime})
+   previousWorld=s
+  }
+  finished=planet||reducedMotion.matches?[]:finished.filter(f=>waterTime-f.at<.85).slice(-24)
+
   if(w!==canvas.clientWidth||h!==canvas.clientHeight||renderer.getPixelRatio()!==devicePixelRatio){resize();if(planet)planet.mpp=Math.min(planet.mpp,maxMetresPerPixel(w,h))}
   if(planet){
    // Globe is static between gestures. Never downsample while moving; just
@@ -283,22 +293,49 @@ export function makeView(canvas){
    const a=terrain[l.path[i]],b=terrain[l.path[i+1]],u=f-i
    p('o',goods[it.item],a.x+(b.x-a.x)*u,1.16+a.h+(b.h-a.h)*u,a.z+(b.z-a.z)*u,.59,.51,.59)
   }
+  function routePreview(cells,col,belt){
+   for(const {a,b,yaw,dx,dz} of routeSegments(cells,terrain)){
+    for(let i=1;i<=5;i++){
+     const f=i/6,x=a.x+dx*f,z=a.z+dz*f,y=ground(x,z)+.19
+     p('b',col,x,y,z,.72,.07,belt?.64:.29,yaw,0,0,true)
+     if(belt&&i===3)for(const sign of [-1,1]){
+      const angle=yaw+sign*.62
+      p('b',col,x-dx*.041+sign*dz*.07,y+.045,z-dz*.041-sign*dx*.07,1.05,.08,.19,angle,0,0,true)
+     }
+    }
+   }
+  }
+  function modelPreview(k,type){
+   const v=terrain[k],rr=seeded(Math.round(v.x*13+v.z*541+170000))
+   buildingModel(type,(g,col,a,y,b,...args)=>p(g,previewColor.setHex(col).lerp(previewTint,.58).getHex(),v.x+a,v.h+y+.045,v.z+b,...args),rr)
+  }
   for(const plan of s.plans){
    const v=terrain[plan.k]
-   mark(plan.k,plan.remove?0xff483a:0xfff189)
-   if(!plan.remove)for(const a of [-2,2])for(const b of [-2,2])p('b',gold,v.x+a,v.h+.88,v.z+b,.18,1.76,.18)
+   const goldMark=plan.bot==null?0xe7bd65:0xffe6a1
+   mark(plan.k,plan.remove?0xff483a:goldMark)
+   if(plan.path)routePreview(plan.path,goldMark,true)
+   else if(!plan.remove)for(const a of [-2,2])for(const b of [-2,2])p('b',gold,v.x+a,v.h+.88,v.z+b,.18,1.76,.18)
   }
   const blocked=building&&marks.length&&!!checkPlan(s,{action:building==='remove'?'remove':'build',type:building,cells:marks}).error
+  const markColor=blocked||building==='remove'?0xff6134:0xafffa1
   for(const k of marks){
-   mark(k,blocked||building==='remove'?0xff6134:0xafffa1,.24)
+   mark(k,markColor,.24)
    if(blocked||!building||['remove','belt','road'].includes(building))continue
-   const v=terrain[k],height=['farm','garden'].includes(building)?1.5:3.8
-   const edge=(x,y,z,a,b,c)=>p('b',0xbaffb5,v.x+x,v.h+y,v.z+z,a,b,c,0,0,0,true)
-   for(const a of [-2,2]){
-    for(const b of [-2,2])edge(a,height/2,b,.11,height,.11)
-    for(const y of [.24,height]){edge(a,y,0,.12,.12,3.88);edge(0,y,a,3.88,.12,.12)}
+   modelPreview(k,building)
+  }
+  if(building==='belt'||building==='road')routePreview(marks,markColor,building==='belt')
+  for(const {plan,at} of finished){
+   const age=(waterTime-at)/.85
+   if(age<0)continue
+   const cells=plan.path?[plan.path.at(-1)]:[plan.k]
+   for(const k of cells){
+    const v=terrain[k]
+    for(let i=0;i<6;i++){
+     const theta=i*Math.PI/3,r=2.6+age*.9,x=v.x+Math.cos(theta)*r,z=v.z+Math.sin(theta)*r
+     const size=.25*(1-age)
+     p('b',0xffe398,x,ground(x,z)+.45+Math.sin(age*Math.PI)*1.25,z,size,size,size,theta,0,0,true)
+    }
    }
-   edge(0,1,2.04,1.8,1.4,.11)
   }
   for(const w of s.workers){
    const j=w.job,pos=position(w,time),moving=j&&time<j.arrive

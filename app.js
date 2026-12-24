@@ -55,13 +55,13 @@ function opening(){
  mainMenu=true;entering=false;descending=false;view.menuPlanet()
  main.classList.add('main-menu');main.classList.remove('landing')
  text('play',renderReady?(operator?'Resume':'Play'):'Loading…');play.disabled=!renderReady
- text('menu-status',renderReady?'Build a food empire on a living Mars.':'Loading Mars…')
+ $('menu-status').hidden=renderReady; text('menu-status',renderReady?'':'Loading…')
 }
 opening()
 play.onclick=()=>{
  if(!mainMenu||entering)return
  if(!operator){operator=crypto.randomUUID();localStorage.setItem('mm.operator',operator)}
- entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…');text('menu-status','Connecting to your shared factory…')
+ entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…');$('menu-status').hidden=false;text('menu-status','Connecting…')
  sync()
 }
 $('return-menu').onclick=()=>{choose('inspect');opening()}
@@ -82,7 +82,15 @@ async function sync(op){
   if(lastFleet&&lastFleet!==state.fleet)notify('Fleet launched · '+state.log[0].shipped+' burgers shipped')
   lastFleet=state.fleet
   if(state.error)notify(state.error)
-  else if(op){choose('inspect');notify(op.action==='pledge'?'Manifest signed':'Work queued · '+op.cells.length+' site'+(op.cells.length===1?'':'s'))}
+  else if(op){
+   choose('inspect')
+   if(op.action==='pledge')notify('Manifest signed')
+   else{
+    inspect=op.cells[0]
+    const count=op.cells.length,label=types[op.type]?.label||'Site'
+    notify(op.action==='remove'?'Salvage queued · bots will recover alloy':op.type==='belt'?'Conveyor queued · bots will connect the route':count>1?count+' road tiles queued · bots will build them':label+' queued · bots will build it')
+   }
+  }
  }catch(e){online=false;const why=e.name==='AbortError'?'Connection timed out':/^HTTP [0-9]{3}$/.test(e.message)?'World service '+e.message:'Connection interrupted'; console.warn('Mechanical Munchies world request: '+why);if(mainMenu)text('menu-status',why+'. Retrying…');else notify(why+' · reconnecting')}
  finally{clearTimeout(timeout);waiting=false;update()}
 }
@@ -128,7 +136,7 @@ function update(){
   action(types[mode].label+' · '+bill+' of '+s.stock+' alloy',!online?'Offline · placement paused':!k?hint:error||selected,'Place',!online||!k||!!error)
  }else if(inspect){
   const b=s.structures[inspect],v=terrain[inspect],plan=s.plans.find(p=>p.k===inspect)
-  if(plan)action(types[plan.type].label,plan.bot?'Bot '+plan.bot+' · '+(plan.remove?'Salvaging':'Building'):'Waiting for a free bot')
+  if(plan)action(types[plan.type].label,plan.bot!=null?'Bot '+plan.bot+' · '+(plan.remove?'Salvaging':'Building'):'Waiting for a free bot')
   else if(b){
    const spec=types[b.type]
    const detail=spec.second?'Buns '+b.input+' + tomatoes '+b.second+' → burgers '+b.output:spec.output?[(spec.input?spec.input+' '+b.input+'/4':'Harvest'),spec.output+' '+b.output+'/'+capacity(b.type)].join(' → ')+' · '+(b.output===capacity(b.type)?'Full':spec.input&&!b.input?'Waiting':'Cycle '+b.progress+'/'+Math.ceil(duration(inspect,b.type))+'s'):b.type==='port'?s.delivered+' burgers ready for pickup':spec.desc

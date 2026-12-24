@@ -83,16 +83,15 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 #start-menu{display:none;position:absolute;inset:0;z-index:5;pointer-events:none;color:#f8f5eb;text-align:center}
 #start-menu .brand{position:absolute;left:12px;right:12px;top:max(22px,env(safe-area-inset-top));text-shadow:0 2px 6px #000}
 #start-menu h1{font-size:clamp(28px,8vw,42px);line-height:1.04;letter-spacing:-.04em;margin:8px 0;font-weight:850}
-#start-menu .kicker{color:#eec46b;font-size:12px;text-transform:uppercase;letter-spacing:.18em}
+#start-menu .kicker{color:#eec46b;font-size:14px;letter-spacing:.16em;margin-top:12px}
 #start-menu .menu-bottom{position:absolute;bottom:max(22px,env(safe-area-inset-bottom));left:18px;right:18px;display:grid;gap:8px;justify-items:center}
 #start-menu button{pointer-events:auto;background:#f4c572;color:#152e35;width:min(100%,320px);min-height:54px;font-size:19px;border-radius:12px;font-weight:800;box-shadow:0 5px 24px #0005}
 #start-menu button:disabled{opacity:.7}
 #start-menu p{font-size:13px;margin:0;color:#dce7dc}
 #game-fatal{position:absolute;inset:0;z-index:20;background:#102732f5;display:grid;place-content:center;text-align:center;padding:24px;color:#fff;gap:12px}#game-fatal button{pointer-events:auto;background:#f4c572;color:#152e35;padding:12px;border-radius:10px;font-weight:700}
-#start-menu small{color:#b4ccc9;font-weight:500}
 .main-menu #start-menu{display:block}
 .main-menu header,.main-menu footer,.main-menu #maptools,.main-menu #planet-info,.landing header,.landing footer,.landing #maptools,.landing #planet-info,.landing #planet-labels,.main-menu #flag,.landing #flag{display:none!important}
-.main-menu #planet-labels{display:block}
+.main-menu #planet-labels{display:none!important}
 #planet-info a{pointer-events:auto;color:#dce7dc}
 .planet-view #planet-info{display:block}.planet-view footer,.planet-view #explore,.planet-view #planet{display:none}
 #crosshair{position:absolute;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none;display:none}
@@ -109,7 +108,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 </nav>
 </header>
 <nav id="maptools" aria-label="Map controls"><button id="explore" class="card" aria-label="Explore Mars in first person">Explore</button><button id="planet" class="card" aria-label="View whole planet">Planet</button><button id="center" class="card" aria-label="Center map and reset rotation">Center</button><button id="menu" class="card" aria-label="Field guide">Guide</button><button id="return-menu" class="card" aria-label="Return to main menu">Menu</button></nav>
-<section id="start-menu" aria-label="Main menu"><div class="brand"><div class="kicker">Mars · The Last Harvest</div><h1>Mechanical<br>Munchies</h1></div><div class="menu-bottom"><p id="menu-status" role="status">Loading Mars…</p><button id="play" disabled>Loading…</button><small>Real Mars topography · NASA MOLA</small></div></section><div id="planet-labels" aria-hidden="true"></div><div id="planet-info"><strong>Mars · real topography</strong><span id="planet-coordinate"></span><br><span><span id="terrain-resolution">NASA MOLA · ~15 km grid</span> · fictional terraform</span><br><select id="planet-place" aria-label="Find a real Martian landmark"><option value="">Explore a landmark…</option></select><div id="scale-line"></div><span id="scale-label"></span> · <span>Gold marker: factory</span><br><a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html" target="_blank" rel="noopener noreferrer">Elevation data source</a></div><div id="flag" hidden></div><div id="toast" role="status" hidden></div>
+<section id="start-menu" aria-label="Main menu"><div class="brand"><h1>Mechanical<br>Munchies</h1><div class="kicker">The Last Harvest</div></div><div class="menu-bottom"><p id="menu-status" role="status">Loading…</p><button id="play" disabled>Loading…</button></div></section><div id="planet-labels" aria-hidden="true"></div><div id="planet-info"><strong>Mars · real topography</strong><span id="planet-coordinate"></span><br><span><span id="terrain-resolution">NASA MOLA · ~15 km grid</span> · fictional terraform</span><br><select id="planet-place" aria-label="Find a real Martian landmark"><option value="">Explore a landmark…</option></select><div id="scale-line"></div><span id="scale-label"></span> · <span>Gold marker: factory</span><br><a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html" target="_blank" rel="noopener noreferrer">Elevation data source</a></div><div id="flag" hidden></div><div id="toast" role="status" hidden></div>
 <footer>
 <section id="actions" class="row card dark"><div class="grow"><small id="mode"></small><div id="detail">Connecting to the local planet…</div></div><button id="quick" hidden></button></section>
 <section class="card" id="bar"><nav id="tabs" aria-label="Build categories"></nav><nav id="slots" aria-label="Build options" hidden></nav></section>

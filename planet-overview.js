@@ -173,13 +173,23 @@ const fragmentShader=`
   vec3 c=mix(vec3(97.,165.,85.)+dry*vec3(45.,-23.,12.),vec3(183.,137.,94.),upland);
   return mix(c,vec3(241.,230.,212.),clamp((h-8000.)/10000.,0.,1.));
  }
+ vec3 homeMarker(vec3 color,vec2 pixel){
+  // Screen-space overlay: the entire dot stays visible at the planet limb.
+  if(dot(homeUp,up)>0.){
+   vec2 marker=vec2(dot(homeUp,right),dot(homeUp,down))*R/mpp+viewport*vec2(.5,.46);
+   float dist=length(pixel-marker);
+   color=mix(color,vec3(20.,45.,57.)/255.,1.-smoothstep(9.,10.,dist));
+   color=mix(color,vec3(255.,203.,98.)/255.,1.-smoothstep(7.,8.,dist));
+  }
+  return color;
+ }
  void main(){
   vec2 pixel=vec2(screenUV.x,1.-screenUV.y)*viewport;
   vec2 p=(pixel-viewport*vec2(.5,.46))*mpp/R;
   float d=length(p);
   if(d>1.){
    float halo=max(0.,1.-(d-1.)*70.);
-   gl_FragColor=vec4((vec3(11.,24.,36.)+halo*vec3(24.,63.,83.))/255.,1.);return;
+   gl_FragColor=vec4(homeMarker((vec3(11.,24.,36.)+halo*vec3(24.,63.,83.))/255.,pixel),1.);return;
   }
   float z=sqrt(max(0.,1.-dot(p,p)));
   vec3 at=normalize(right*p.x+down*p.y+up*z);
@@ -209,14 +219,7 @@ const fragmentShader=`
   }
   float light=clamp(.73+z*.36-p.x*.17-p.y*.15,.56,1.19);
   vec3 color=rgb*light*clamp(1.+h/25000.,.78,1.22)*shade/255.;
-  // The home marker is sized in CSS pixels, independent of elevation resolution.
-  if(dot(homeUp,up)>0.){
-   vec2 marker=vec2(dot(homeUp,right),dot(homeUp,down))*R/mpp+viewport*vec2(.5,.46);
-   float dist=length(pixel-marker);
-   color=mix(color,vec3(20.,45.,57.)/255.,1.-smoothstep(9.,10.,dist));
-   color=mix(color,vec3(255.,203.,98.)/255.,1.-smoothstep(7.,8.,dist));
-  }
-  gl_FragColor=vec4(clamp(color,0.,1.),1.);
+  gl_FragColor=vec4(clamp(homeMarker(color,pixel),0.,1.),1.);
  }
 `
 export function makePlanetOverview(renderer){

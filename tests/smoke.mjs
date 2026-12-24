@@ -30,7 +30,7 @@ try {
    assert.equal(new URL(page.url()).origin,url.origin,'Unexpected redirect')
    await page.waitForFunction(()=>!document.querySelector('#play').disabled||!document.querySelector('#game-fatal').hidden,{},{timeout:45000})
    assert.ok(await page.locator('#game-fatal').isHidden(),await page.locator('#fatal-detail').textContent())
-   assert.equal(await page.locator('#play').textContent(),'Play');assert.ok(await page.locator('#map').isVisible())
+   assert.equal(await page.locator('#play').textContent(),'Play');assert.ok(await page.locator('#map').isVisible());assert.ok(await page.locator('#menu-status').isHidden());assert.ok(await page.locator('#planet-labels').isHidden());assert.equal((await page.locator('#start-menu').innerText()).replace(/\s+/g,' ').trim(),'Mechanical Munchies The Last Harvest Play')
    console.log(name+': planet ready');const initial=await page.evaluate(()=>window.__mmSmoke.draws);assert.ok(initial>0,'Planet must perform a genuine WebGL draw')
    const globe=await page.evaluate(()=>({textures:window.__mmSmoke.textures,canvas:[document.querySelector('#map').width,document.querySelector('#map').height],dpr:devicePixelRatio,css:[document.querySelector('#map').clientWidth,document.querySelector('#map').clientHeight]}));assert.ok(globe.textures.some(([w,h])=>w===1440&&h===720),'Globe must sample the full measured MOLA grid on the GPU');assert.deepEqual(globe.canvas,globe.css.map(n=>Math.floor(n*globe.dpr)),'Globe must draw at display backing resolution')
    if(process.env.MUNCH_SMOKE_SCREENSHOTS){await mkdir(process.env.MUNCH_SMOKE_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-globe.png`})}
@@ -39,6 +39,23 @@ try {
    console.log(name+': factory visible');await page.waitForFunction(n=>window.__mmSmoke.draws>n,initial,{timeout:15000});const after=await page.evaluate(()=>window.__mmSmoke.draws);assert.ok(after>initial,'Factory must render after Play')
    await page.locator('#flight').click();await page.locator('#panel[open]').waitFor();assert.match(await page.locator('#copy').textContent(),/burgers loaded/);assert.equal(await page.locator('.chain-row').count(),6);assert.ok(await page.locator('.production-focus').isVisible());assert.match(await page.locator('.crew-summary').textContent(),/Bots: /);const fleetRow=await page.locator('.chain-row').first().elementHandle();await page.waitForTimeout(1200);assert.ok(await page.evaluate(el=>el===document.querySelector('.chain-row'),fleetRow),'Fleet rows must retain DOM identity across polling and clock updates');if(process.env.MUNCH_SMOKE_SCREENSHOTS)await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-fleet.png`});if(await page.locator('#focus-production').isVisible()){await page.locator('#focus-production').click();await page.locator('#panel').waitFor({state:'hidden'});assert.ok(await page.locator('#actions').isVisible());await page.locator('#cancel').click()}else await page.locator('#close').click()
    console.log(name+': Fleet inspected');
+   // Exercise the new, real model preview locally without placing anything in production.
+   if(url.protocol==='http:'){
+    await page.locator('#center').click()
+    await page.locator('#Farm').click()
+    const mapBox=await page.locator('#map').boundingBox()
+    const {mapScreen,mapScale,MAP_HOME_ANGLE}=await import('../map-camera.js')
+    const {terrain}=await import('../world.mjs')
+    const v=terrain['0,1'],[x,y]=mapScreen(0,0,MAP_HOME_ANGLE,mapScale(mapBox.width,mapBox.height,1),mapBox.width,mapBox.height,v.x,v.z,v.h)
+    await page.mouse.click(mapBox.x+x,mapBox.y+y)
+    await page.waitForFunction(()=>!document.querySelector('#ok').disabled&&document.querySelector('#detail').textContent.includes('Ready to build'))
+    const draws=await page.evaluate(()=>window.__mmSmoke.draws)
+    await page.waitForFunction(n=>window.__mmSmoke.draws>n,draws)
+    if(process.env.MUNCH_SMOKE_SCREENSHOTS)await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-machine-preview.png`})
+    await page.locator('#cancel').click()
+    console.log(name+': build preview rendered')
+   }
+
    await page.locator('#planet').click();await page.waitForFunction(()=>document.querySelector('main').classList.contains('planet-view'))
    const map=await page.locator('#map').boundingBox();await page.mouse.move(map.x+map.width/2,map.y+map.height*.46)
    const scales=[];const cdp=name==='portrait'&&engine==='chromium'?await context.newCDPSession(page):null
