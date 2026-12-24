@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {RADIUS,surface} from './mars/planet.mjs'
-import {coordinates,elevation,SEA_LEVEL,MOLA_PPD} from './mars/mola.mjs'
+import {RADIUS,surface,frame} from './mars/planet.mjs'
+import {coordinates,elevation,SEA_LEVEL,MOLA_PPD,molaGrid,MOLA_WIDTH,MOLA_HEIGHT} from './mars/mola.mjs'
 import {origin,landscape,spacing} from './world.mjs'
-import {planetPoint,planetScreen,localOffset,dot} from './planet-camera.js'
+import {planetPoint,localOffset,dot} from './planet-camera.js'
 const colors={water:[36,119,150],'red-rock':[179,102,64],forest:[48,111,62],grass:[121,169,85]}
 const homeUnit=origin.map(n=>n/RADIUS),localLimit=Math.cos(230/RADIUS)
 export function overviewColor(p,resolution=0){
@@ -51,48 +51,101 @@ export function paintPlanetRows(data,rw,rh,cam,w,h,from,to){
   data[k+3]=255
  }
 }
+// The globe is projected per display pixel on the GPU. Only the measured
+// elevation source is sampled; no tiny screen-space preview or idle refinement.
+export function encodeElevation(grid){
+ const data=new Uint8Array(grid.length*4)
+ for(let i=0;i<grid.length;i++){const n=grid[i]+32768;data[4*i]=n>>8;data[4*i+1]=n&255;data[4*i+3]=255}
+ return data
+}
+function elevationTexture(grid){
+ const tex=new T.DataTexture(encodeElevation(grid),MOLA_WIDTH,MOLA_HEIGHT)
+ tex.wrapS=T.RepeatWrapping;tex.wrapT=T.ClampToEdgeWrapping
+ tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+ return tex
+}
+const LOCAL_SIZE=464
+function localTexture(){
+ const data=new Uint8Array(LOCAL_SIZE*LOCAL_SIZE*4)
+ for(let j=0;j<LOCAL_SIZE;j++)for(let i=0;i<LOCAL_SIZE;i++){
+  const x=i+.5-LOCAL_SIZE/2,z=j+.5-LOCAL_SIZE/2,r=Math.round(z/(spacing*Math.sqrt(.75))),q=Math.round(x/spacing-r/2)
+  const t=landscape(q,r),rgb=colors[t.water?'water':t.forest?'forest':'grass'],k=(j*LOCAL_SIZE+i)*4
+  data.set([...rgb,t.h+128],k)
+ }
+ const tex=new T.DataTexture(data,LOCAL_SIZE,LOCAL_SIZE)
+ tex.minFilter=tex.magFilter=T.NearestFilter;tex.needsUpdate=true
+ return tex
+}
+const vertexShader=`
+ varying vec2 screenUV;
+ void main(){screenUV=uv;gl_Position=vec4(position.xy,0.,1.);}
+`
+const fragmentShader=`
+ uniform sampler2D topo, district;
+ uniform vec2 viewport,poleMean;
+ uniform vec3 up,right,down,homeUp,homeEast,homeNorth;
+ uniform float mpp;
+ varying vec2 screenUV;
+ const float R=3389500., PI=3.141592653589793, SEA=-2500.;
+ float elev(vec2 uv){
+  vec2 b=texture2D(topo,vec2(fract(uv.x),clamp(uv.y,0.,1.))).rg*255.;
+  float h=dot(b,vec2(256.,1.))-32768.;
+  float edge=clamp(min(uv.y,1.-uv.y)*180.*8.,0.,1.);
+  return mix(uv.y<.5?poleMean.x:poleMean.y,h,edge);
+ }
+ vec3 palette(float h,float lat){
+  if(h<SEA){float d=clamp((SEA-h)/4700.,0.,1.);return vec3(36.,119.,150.)-d*vec3(18.,54.,45.);}
+  float upland=clamp((h-1800.)/6200.,0.,1.),dry=clamp(abs(lat)/75.,0.,1.);
+  vec3 c=mix(vec3(97.,165.,85.)+dry*vec3(45.,-23.,12.),vec3(183.,137.,94.),upland);
+  return mix(c,vec3(241.,230.,212.),clamp((h-8000.)/10000.,0.,1.));
+ }
+ void main(){
+  vec2 pixel=vec2(screenUV.x,1.-screenUV.y)*viewport;
+  vec2 p=(pixel-viewport*vec2(.5,.46))*mpp/R;
+  float d=length(p);
+  if(d>1.){
+   float halo=max(0.,1.-(d-1.)*70.);
+   gl_FragColor=vec4((vec3(11.,24.,36.)+halo*vec3(24.,63.,83.))/255.,1.);return;
+  }
+  float z=sqrt(max(0.,1.-dot(p,p)));
+  vec3 at=normalize(right*p.x+down*p.y+up*z);
+  float lat=asin(clamp(at.z,-1.,1.))*180./PI;
+  vec2 uv=vec2(atan(at.y,at.x)/(2.*PI),.5-lat/180.);
+  float h=elev(uv);
+  float step=max(.25,mpp/R*180./PI);
+  float slope=elev(uv-vec2(0.,step/180.))-elev(uv+vec2(0.,step/180.))+elev(uv-vec2(step/360.,0.))-elev(uv+vec2(step/360.,0.));
+  float rel=clamp(slope/max(800.,mpp*.045),-8.,8.);float ex=exp(2.*rel);float shade=1.+.28*(ex-1.)/(ex+1.);
+  vec3 rgb=palette(h,lat);
+  vec2 local=vec2(dot(homeEast,at),dot(homeNorth,at))*R;
+  if(mpp<30.&&dot(homeUp,at)>0.&&length(local)<230.){
+   vec4 t=texture2D(district,local/464.+.5);rgb=t.rgb*255.;h=t.a*255.-128.;shade=1.;
+  }
+  float light=clamp(.73+z*.36-p.x*.17-p.y*.15,.56,1.19);
+  vec3 color=rgb*light*clamp(1.+h/25000.,.78,1.22)*shade/255.;
+  // The home marker is sized in CSS pixels, independent of elevation resolution.
+  if(dot(homeUp,up)>0.){
+   vec2 marker=vec2(dot(homeUp,right),dot(homeUp,down))*R/mpp+viewport*vec2(.5,.46);
+   float dist=length(pixel-marker);
+   color=mix(color,vec3(20.,45.,57.)/255.,1.-smoothstep(9.,10.,dist));
+   color=mix(color,vec3(255.,203.,98.)/255.,1.-smoothstep(7.,8.,dist));
+  }
+  gl_FragColor=vec4(clamp(color,0.,1.),1.);
+ }
+`
 export function makePlanetOverview(renderer){
- const raster=document.createElement('canvas'),ctx=raster.getContext('2d',{alpha:false})
- const texture=new T.CanvasTexture(raster)
- texture.colorSpace=T.SRGBColorSpace;texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.generateMipmaps=false
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,10)
  camera.position.z=2
- const material=new T.MeshBasicMaterial({map:texture,toneMapped:false})
- const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material);scene.add(mesh)
- let key='',refine=null
- function dimensions(w,h,short,long){
-  const ratio=Math.min(1,short/Math.min(w,h),long/Math.max(w,h))
-  return [Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio))]
- }
- function commit(im,cam,w,h){
-  const rw=im.width,rh=im.height
-  if(raster.width!==rw||raster.height!==rh){raster.width=rw;raster.height=rh}
-  ctx.putImageData(im,0,0)
-  const home=planetScreen(cam,w,h,origin)
-  if(home&&home[0]>=0&&home[0]<=w&&home[1]>=0&&home[1]<=h){
-   const x=home[0]*rw/w,y=home[1]*rh/h
-   ctx.beginPath();ctx.arc(x,y,Math.max(1.2,9*rw/w),0,2*Math.PI);ctx.fillStyle='#ffcb62';ctx.fill();ctx.strokeStyle='#142d39';ctx.lineWidth=Math.max(.5,2*rw/w);ctx.stroke()
-  }
-  texture.needsUpdate=true
- }
+ const {up:homeUp,east:homeEast,north:homeNorth}=frame(origin)
+ const vector=v=>new T.Vector3(...v)
+ const grid=molaGrid(),mean=row=>grid.subarray(row*MOLA_WIDTH,(row+1)*MOLA_WIDTH).reduce((a,b)=>a+b,0)/MOLA_WIDTH
+ const uniforms={topo:{value:elevationTexture(grid)},poleMean:{value:new T.Vector2(mean(0),mean(MOLA_HEIGHT-1))},district:{value:localTexture()},viewport:{value:new T.Vector2()},mpp:{value:0},
+  up:{value:new T.Vector3()},right:{value:new T.Vector3()},down:{value:new T.Vector3()},
+  homeUp:{value:vector(homeUp)},homeEast:{value:vector(homeEast)},homeNorth:{value:vector(homeNorth)}}
+ const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false})
+ const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material);mesh.frustumCulled=false;scene.add(mesh)
  return {render(cam,w,h){
-  const next=JSON.stringify([cam,w,h])
-  if(next!==key){
-   // During motion paint a small LOD immediately, then refine only when
-   // the view stays unchanged. No long synchronous high-resolution render.
-   key=next
-   const [rw,rh]=dimensions(w,h,48,90),im=ctx.createImageData(rw,rh)
-   paintPlanetRows(im.data,rw,rh,cam,w,h,0,rh);commit(im,cam,w,h)
-   const [fw,fh]=dimensions(w,h,240,480)
-   refine={im:ctx.createImageData(fw,fh),row:0,start:performance.now()+90}
-  }else if(refine&&performance.now()>=refine.start){
-   const {im}=refine,end=performance.now()+5
-   do{
-    paintPlanetRows(im.data,im.width,im.height,cam,w,h,refine.row,refine.row+1)
-    refine.row++
-   }while(refine.row<im.height&&performance.now()<end)
-   if(refine.row===im.height){commit(im,cam,w,h);refine=null}
-  }
+  uniforms.viewport.value.set(w,h);uniforms.mpp.value=cam.mpp
+  for(const name of ['up','right','down'])uniforms[name].value.fromArray(cam[name])
   renderer.render(scene,camera)
  }}
 }

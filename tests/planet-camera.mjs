@@ -65,3 +65,13 @@ test('geographic globe is north-up and east-right at zero rotation',()=>{
  const north=planetScreen(cam,w,h,position(20,0)),east=planetScreen(cam,w,h,position(0,20))
  assert.ok(north[1]<h*.46);assert.ok(east[0]>w/2)
 })
+test('GPU elevation texture preserves signed metres and full MOLA precision',async()=>{
+ const {encodeElevation}=await import('../planet-overview.js')
+ const grid=Int16Array.from([-32768,-2500,-1,0,1,21200,32767])
+ const bytes=encodeElevation(grid)
+ assert.deepEqual(Array.from(grid),Array.from(grid,(_,i)=>bytes[i*4]*256+bytes[i*4+1]-32768))
+ // Linear interpolation of both channels reconstructs the same linear elevation
+ // across byte boundaries; no banding due to packed low-byte rollover.
+ const a=encodeElevation(Int16Array.from([255,256]))
+ assert.equal((a[0]+a[4])*128+(a[1]+a[5])/2-32768,255.5)
+})
