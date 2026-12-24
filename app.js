@@ -1,3 +1,4 @@
+import {landmarks} from './mars/landmarks.mjs'
 import {icons} from './icons.generated.mjs'
 import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
@@ -24,7 +25,7 @@ function notify(msg){text('toast',msg);$('toast').hidden=false;clearTimeout(toas
 function choose(k){
  mode=k;marks=[];inspect=null
  $('slots').hidden=k==='inspect'
- for(const n of ['tabs','center','menu'])$(n).hidden=k!=='inspect'
+ for(const n of ['tabs','center','menu','return-menu'])$(n).hidden=k!=='inspect'
 
  for(const el of $('slots').children)el.setAttribute('aria-pressed',el.id===mode)
  update()
@@ -45,20 +46,40 @@ for(const name of Object.keys(categories)){
 }
 
 let operator=localStorage.getItem('mm.operator')
-if(!operator){operator=crypto.randomUUID();localStorage.setItem('mm.operator',operator)}
+let mainMenu=true,entering=false,descending=false
+const main=document.querySelector('main'),play=$('play')
+function opening(){
+ mainMenu=true;entering=false;descending=false;view.menuPlanet()
+ main.classList.add('main-menu');main.classList.remove('landing')
+ text('play',operator?'Resume':'Play');play.disabled=false
+ text('menu-status','Build a food empire on a living Mars.')
+}
+opening()
+play.onclick=()=>{
+ if(!mainMenu||entering)return
+ if(!operator){operator=crypto.randomUUID();localStorage.setItem('mm.operator',operator)}
+ entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…');text('menu-status','Connecting to your shared factory…')
+ sync()
+}
+$('return-menu').onclick=()=>{choose('inspect');opening()}
+function startLanding(ms){
+ mainMenu=false;entering=false;descending=true
+ main.classList.remove('main-menu');main.classList.add('landing')
+ view.beginDescent(ms,matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
 async function sync(op){
- if(waiting)return
+ if(waiting||!operator||mainMenu&&!entering)return
  waiting=true
  try{
   const res=await fetch('/world',{method:op?'POST':'GET',headers:{'Content-Type':'application/json','X-Player':operator},body:op?JSON.stringify(op):undefined,cache:'no-store'})
-  if(res.status===202){notify('Catching up on production…');return}
+  if(res.status===202){if(mainMenu)text('menu-status','Catching up on factory production…');else notify('Catching up on production…');return}
   if(!res.ok)throw Error('offline')
   state=await res.json();stamp=performance.now();online=true
   if(lastFleet&&lastFleet!==state.fleet)notify('Fleet launched · '+state.log[0].shipped+' burgers shipped')
   lastFleet=state.fleet
   if(state.error)notify(state.error)
   else if(op){choose('inspect');notify(op.action==='pledge'?'Manifest signed':'Work queued · '+op.cells.length+' site'+(op.cells.length===1?'':'s'))}
- }catch{online=false;notify('Reconnecting · check site before retrying')}
+ }catch{online=false;if(mainMenu)text('menu-status','Connection interrupted. Retrying…');else notify('Reconnecting · check site before retrying')}
  finally{waiting=false;update()}
 }
 let queued
@@ -129,7 +150,7 @@ function dialogContent(){
   body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
  }else if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
- }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch out to see the whole planet, and twist two fingers to rotate. Planet opens the global view; Center returns to the playable factory. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
+ }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch out to see the whole planet, and twist two fingers to rotate. Planet opens the global view with real NASA MOLA elevation, named Martian landmarks and fictional terraformed oceans and vegetation. The measured grid is about 15 km at the equator; the playable district is authored local terrain. Center returns to the factory. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if($('copy').innerHTML!==body)$('copy').innerHTML=body
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
@@ -140,6 +161,21 @@ $('quick').onclick=()=>tabs('Process')
 $('east').onclick=()=>{view.home('10,-2');$('panel').close()}
 $('center').onclick=()=>view.home()
 $('planet').onclick=()=>{choose('inspect');view.showPlanet()}
+const picker=$('planet-place')
+for(const [i,l] of landmarks.entries())picker.add(new Option(l.name,String(i)))
+picker.onchange=()=>{if(picker.value!==''){view.focusLandmark(Number(picker.value));picker.value=''}}
+const labels=landmarks.map(l=>{const el=document.createElement('span');el.className='mars-label';el.textContent=l.name;el.hidden=true;$('planet-labels').append(el);return el})
+function refreshGeography(){
+ const g=view.planetDetails();if(!g)return
+ text('planet-coordinate',Math.abs(g.lat).toFixed(2)+'° '+(g.lat<0?'S':'N')+' · '+g.lon.toFixed(2)+'° E · '+(g.height/1000).toFixed(2)+' km elevation')
+ labels.forEach(el=>el.hidden=true)
+ const occupied=[]
+ for(const l of g.labels){
+  const [x,y]=l.xy
+  if(occupied.some(p=>Math.abs(p[0]-x)<100&&Math.abs(p[1]-y)<25))continue
+  occupied.push(l.xy);const el=labels[l.i];el.hidden=false;el.style.left=x+'px';el.style.top=y+'px'
+ }
+}
 $('cancel').onclick=()=>choose('inspect')
 $('ok').onclick=()=>{
  if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice()};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
@@ -161,7 +197,7 @@ for(const b of walkButtons){
  b.oncontextmenu=e=>e.preventDefault()
 }
 function toggleView(){
- if(!state||$('panel').open)return
+ if(!state||mainMenu||descending||$('panel').open)return
  if(firstPerson){
   firstPerson=false;view.leave();clearWalk();lookDrag=null
   if(document.pointerLockElement===canvas)document.exitPointerLock?.()
@@ -190,7 +226,7 @@ $('explore').onclick=toggleView
 
 function pick(x,y){const r=canvas.getBoundingClientRect();return view.pick(x-r.left,y-r.top,state,!['inspect','remove'].includes(mode))}
 canvas.onpointerdown=e=>{
- if(!state)return
+ if(descending||(!state&&!mainMenu))return
  if(firstPerson){
   // Drag-look is a supported input in addition to pointer lock (no synthetic events).
   if(lookDrag)return
@@ -248,11 +284,16 @@ let last=0,previousFrame=0,renderedFrame=0
 function frame(ms){
  if(firstPerson&&ms-renderedFrame<1000/60-.5){requestAnimationFrame(frame);return}
  const dt=previousFrame?Math.min(.1,(ms-previousFrame)/1000):0;previousFrame=ms;renderedFrame=ms
- if(state){
+ if(mainMenu&&entering&&state&&online)startLanding(ms)
+ if(descending&&!view.advanceDescent(ms)){descending=false;main.classList.remove('landing')}
+ if(state||mainMenu||descending){
   const global=view.isPlanet()
   document.querySelector('main').classList.toggle('planet-view',global)
   if(global&&mode!=='inspect')choose('inspect')
-  if(global){const scale=view.planetScale();text('scale-label',scale.label);$('scale-line').style.width=scale.pixels+'px'}
+  if(global){refreshGeography();const scale=view.planetScale();text('scale-label',scale.label);$('scale-line').style.width=scale.pixels+'px'}
+  if(mainMenu||descending){
+   view.render(state,0,[],false,ms/1000);requestAnimationFrame(frame);return
+  }
   if(ms-last>200){last=ms;update()}
   const focus=marks[0]||inspect
   const flag=mode==='belt'?null:focus||((mode==='farm'||(!state.sent&&!state.plans.length&&mode==='inspect'))&&!Object.values(state.structures).some(b=>b.type==='farm')?'-2,0':null)
@@ -269,5 +310,5 @@ function frame(ms){
  }
  requestAnimationFrame(frame)
 }
-sync();setInterval(()=>{if(!document.hidden)sync()},850);document.addEventListener('visibilitychange',()=>sync())
+setInterval(()=>{if(!document.hidden&&(!mainMenu||entering))sync()},850);document.addEventListener('visibilitychange',()=>sync())
 requestAnimationFrame(frame)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {RADIUS,surface} from './mars/planet.mjs'
+import {coordinates,elevation,SEA_LEVEL,MOLA_PPD} from './mars/mola.mjs'
 import {origin,landscape,spacing} from './world.mjs'
 import {planetPoint,planetScreen,localOffset,dot} from './planet-camera.js'
 const colors={water:[36,119,150],'red-rock':[179,102,64],forest:[48,111,62],grass:[121,169,85]}
@@ -8,13 +9,30 @@ export function overviewColor(p,resolution=0){
  const at=p.map(n=>n*RADIUS)
  const offset=dot(homeUnit,p)>localLimit?localOffset(origin,p):null
  // Render the actual factory chart in the satellite layer near its origin.
- if(offset&&Math.hypot(...offset)<230){
+ if(resolution<30&&offset&&Math.hypot(...offset)<230){
   const [x,z]=offset,r=Math.round(z/(spacing*Math.sqrt(.75))),q=Math.round(x/spacing-r/2)
   const t=landscape(q,r)
-  return {rgb:colors[t.water?'water':t.forest?'forest':'grass'],height:t.h}
+  return {rgb:colors[t.water?'water':t.forest?'forest':'grass'],height:t.h,shade:1}
  }
  const t=surface(at,7841,resolution)
- return {rgb:colors[t.biome],height:t.height}
+ const {lat,lon}=coordinates(p)
+ const step=Math.max(1/MOLA_PPD,resolution/RADIUS*180/Math.PI)
+ const north=elevation(Math.min(90,lat+step),lon),south=elevation(Math.max(-90,lat-step),lon)
+ const east=elevation(lat,lon+step),west=elevation(lat,lon-step)
+ // Relief shading uses the same data, including submerged basins. Light from NW.
+ const shade=1+.28*Math.tanh((north-south+west-east)/Math.max(800,resolution*.045))
+ let rgb=colors[t.biome]
+ if(t.height<SEA_LEVEL){const depth=Math.min(1,(SEA_LEVEL-t.height)/4700);rgb=[36-18*depth,119-54*depth,150-45*depth]}
+ else {
+  // A continuous future climate palette keeps real relief readable instead
+  // of covering the globe in random biome speckles.
+  const upland=Math.max(0,Math.min(1,(t.height-1800)/6200))
+  const dry=Math.max(0,Math.min(1,Math.abs(lat)/75))
+  const low=[97+45*dry,165-23*dry,85+12*dry],rock=[183,137,94]
+  rgb=low.map((n,i)=>n+(rock[i]-n)*upland)
+  if(t.height>8000){const snow=Math.min(1,(t.height-8000)/10000);rgb=rgb.map((n,i)=>n+([241,230,212][i]-n)*snow)}
+ }
+ return {rgb,height:t.height,shade}
 }
 // Paint a bounded screen-space projection of the actual spherical surface.
 // Near terrain is sampled more finely as the camera approaches it. The
@@ -27,9 +45,9 @@ export function paintPlanetRows(data,rw,rh,cam,w,h,from,to){
    const halo=Math.max(0,1-(Math.hypot(u,v)-1)*70)
    data[k]=11+halo*24;data[k+1]=24+halo*63;data[k+2]=36+halo*83;data[k+3]=255;continue
   }
-  const {rgb,height}=overviewColor(p,cam.mpp*Math.max(w/rw,h/rh)),z=Math.sqrt(Math.max(0,1-u*u-v*v))
-  const light=Math.max(.56,Math.min(1.19,.73+z*.36-u*.17-v*.15)),relief=Math.max(.78,Math.min(1.22,1+height/2500))
-  for(let n=0;n<3;n++)data[k+n]=rgb[n]*light*relief
+  const {rgb,height,shade}=overviewColor(p,cam.mpp*Math.max(w/rw,h/rh)),z=Math.sqrt(Math.max(0,1-u*u-v*v))
+  const light=Math.max(.56,Math.min(1.19,.73+z*.36-u*.17-v*.15)),relief=Math.max(.78,Math.min(1.22,1+height/25000))
+  for(let n=0;n<3;n++)data[k+n]=rgb[n]*light*relief*shade
   data[k+3]=255
  }
 }

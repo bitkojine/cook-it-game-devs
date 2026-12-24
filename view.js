@@ -1,3 +1,4 @@
+import {descentCamera,DESCENT_MS,LOCAL_APPROACH_MS} from './flight-camera.js'
 import {spawnWalk,walk,look,ground} from './walking.js'
 import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
@@ -6,7 +7,10 @@ import {cliffFaces} from './visual-geometry.mjs'
 import {buildingModel} from './building-model.mjs'
 import {visible,sample,top} from './surface.js'
 import {makePlanetOverview} from './planet-overview.js'
-import {localPlanetCamera,planetGesture,localReturn,maxMetresPerPixel,scaleLabel} from './planet-camera.js'
+import {localPlanetCamera,planetCamera,planetScreen,planetGesture,localReturn,maxMetresPerPixel,scaleLabel} from './planet-camera.js'
+import {position} from './mars/planet.mjs'
+import {coordinates,elevation,MOLA_GRID_METRES} from './mars/mola.mjs'
+import {landmarks} from './mars/landmarks.mjs'
 import {MAP_TILT,MAP_HOME_ANGLE,wrapAngle,mapScale,mapScreen,mapGround,mapGesture} from './map-camera.js'
 import {scenery,reservedScenery,seeded} from './scenery.mjs'
 import * as T from 'three'
@@ -22,7 +26,7 @@ export function makeView(canvas){
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,900)
  scene.background=new T.Color(0x319cbe)
  const povCamera=new T.PerspectiveCamera(67,1,.08,84)
- let walking=null,planet=null
+ let walking=null,planet=null,menuMode=false,descent=null
  const overview=makePlanetOverview(renderer)
  const sun=new T.DirectionalLight(0xffe6bc,2.4)
  sun.position.set(-36,54,23);sun.castShadow=true
@@ -118,13 +122,41 @@ export function makeView(canvas){
   povCamera.aspect=w/Math.max(1,h);povCamera.updateProjectionMatrix()
  }
  resize()
- function showPlanet(){if(walking)return;planet=localPlanetCamera(origin,cx,cz,angle,w,h);planet.mpp=maxMetresPerPixel(w,h)}
+ function showPlanet(){if(walking)return;planet=localPlanetCamera(origin,cx,cz,0,w,h);planet.mpp=maxMetresPerPixel(w,h)}
+ function menuPlanet(){menuMode=true;descent=null;showPlanet()}
+ function beginDescent(ms,reduced=false){
+  if(!planet)showPlanet()
+  menuMode=false
+  if(reduced){planet=null;cx=0;cz=0;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam();return}
+  descent={ms,start:planet}
+ }
+ function advanceDescent(ms){
+  if(!descent)return false
+  const t=ms-descent.ms
+  if(t<DESCENT_MS){planet=descentCamera(descent.start,origin,w,h,t);return true}
+  if(planet){planet=null;cx=0;cz=0;angle=MAP_HOME_ANGLE;dirty=true}
+  const v=Math.max(0,Math.min(1,(t-DESCENT_MS)/LOCAL_APPROACH_MS))
+  zoom=.56+.44*(v*v*(3-2*v));updateCam()
+  if(v===1){descent=null;return false}return true
+ }
+ function focusLandmark(i){
+  if(walking||menuMode||descent||!landmarks[i])return
+  const l=landmarks[i]
+  planet=planetCamera(position(l.lat,l.lon),0,l.km*1000/Math.min(w,h))
+ }
+ function planetDetails(){
+  if(!planet)return null
+  const {lat,lon}=coordinates(planet.up)
+  return {lat,lon,height:Math.round(elevation(lat,lon)),resolution:MOLA_GRID_METRES,
+   labels:landmarks.map((l,i)=>({i,name:l.name,xy:planetScreen(planet,w,h,position(l.lat,l.lon)),km:l.km})).filter(l=>l.xy&&l.xy[0]>=45&&l.xy[0]<=w-45&&l.xy[1]>=h*.15&&l.xy[1]<=h*.78&&l.km*1000/planet.mpp>8)}
+ }
  function planetMove(dx,dy,factor,turn,x,y){
   planet=planetGesture(planet,w,h,{dx,dy,factor,turn,x,y})
-  if(factor>1){const local=localReturn(planet,origin,w,h);if(local){({cx,cz,angle,zoom}=local);planet=null;dirty=true;updateCam()}}
+  if(factor>1&&!menuMode&&!descent){const local=localReturn(planet,origin,w,h);if(local){({cx,cz,angle,zoom}=local);planet=null;dirty=true;updateCam()}}
  }
  function pan(dx,dy,factor=1){
-  if(walking)return
+  if(walking||descent)return
+  if(menuMode)factor=1
   if(planet){planetMove(dx,dy,factor,0,w/2,h*.46);return}
   if(zoom*factor<.56){planet=localPlanetCamera(origin,cx,cz,angle,w,h);planetMove(dx,dy,zoom*factor/.56,0,w/2,h*.46);return}
   cx=Math.max(-65,Math.min(80,cx-(dx*cos+dy*sin/tilt)/scale))
@@ -132,6 +164,8 @@ export function makeView(canvas){
   zoom=Math.max(.56,Math.min(2,zoom*factor));updateCam()
  }
  function gesture(dx,dy,factor,turn,x,y){
+  if(descent)return
+  if(menuMode)factor=1
   if(walking)return
   if(planet){planetMove(dx,dy,factor,turn,x,y);return}
   if(zoom*factor<.56){planet=localPlanetCamera(origin,cx,cz,angle,w,h);planetMove(dx,dy,zoom*factor/.56,turn,x,y);return}
@@ -295,5 +329,5 @@ export function makeView(canvas){
   }
   renderer.render(scene,walking?povCamera:camera)
  }
- return {pan,gesture,pick,render,screen,enter,leave,advance,aim,showPlanet,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home(k="0,0"){planet=null;cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
+ return {pan,gesture,pick,render,screen,enter,leave,advance,aim,menuPlanet,beginDescent,advanceDescent,showPlanet,focusLandmark,planetDetails,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home(k="0,0"){menuMode=false;descent=null;planet=null;cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
 }

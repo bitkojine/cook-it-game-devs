@@ -6,10 +6,17 @@
   "scripts": {
     "start": "node dev.mjs",
     "build": "node build.mjs",
-    "test": "node --test --test-isolation=none tests/mars/*.mjs test.mjs tests/water.mjs tests/walking.mjs tests/movement-input.mjs tests/construction.mjs tests/emotions.mjs tests/visual-geometry.mjs tests/scenery.mjs tests/icons.mjs tests/map-pointers.mjs tests/map-camera.mjs tests/planet-camera.mjs",
+    "test": "node --test --test-isolation=none tests/mars/*.mjs test.mjs tests/water.mjs tests/walking.mjs tests/movement-input.mjs tests/construction.mjs tests/emotions.mjs tests/visual-geometry.mjs tests/scenery.mjs tests/icons.mjs tests/map-pointers.mjs tests/map-camera.mjs tests/planet-camera.mjs tests/flight-camera.mjs",
     "test:worker": "node --test tests/worker.mjs",
     "dev": "node dev.mjs",
-    "test:surface": "node tests/surface.mjs"
+    "test:surface": "node tests/surface.mjs",
+    "prepare:mars": "node mars/prepare-mola.mjs",
+    "prebuild": "npm run prepare:mars",
+    "pretest": "npm run prepare:mars",
+    "pretest:surface": "npm run prepare:mars",
+    "pretest:worker": "npm run prepare:mars",
+    "predev": "npm run prepare:mars",
+    "prestart": "npm run prepare:mars"
   },
   "dependencies": {
     "esbuild": "^0.25.12",

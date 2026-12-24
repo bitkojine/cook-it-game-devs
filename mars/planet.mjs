@@ -1,3 +1,4 @@
+import {elevationAt,SEA_LEVEL} from './mola.mjs'
 // The persistent coordinate contract. Planet coordinates are metres; rendering LOD is not gameplay scale.
 // NASA: https://ntrs.nasa.gov/api/citations/20160007377/downloads/20160007377.pdf
 export const RADIUS = 3_389_500;
@@ -49,20 +50,17 @@ function noise(v,scale,seed){
 }
 export function surface(at,seed=7841,resolution=0){
   const p=norm(at).map(v=>v*RADIUS);
-  // Globe-space noise has no longitude seams, and produces only queried samples.
-  const continent=noise(p,250_000,seed), hill=noise(p,3500,seed+1), local=noise(p,90,seed+2);
-  // Fade frequencies below the sampling footprint instead of aliasing
-  // metre-scale hills into disconnected pixels when viewed from orbit.
-  const weight=period=>Math.max(0,Math.min(1,2-resolution/period));
-  const height=Math.round((continent-.43)*1100+(hill-.5)*140*weight(3500)+(local-.5)*8*weight(90));
-  const moisture=noise(p,110_000,seed+3);
-  return {height,biome:height<0?'water':moisture<.24?'red-rock':moisture>.68?'forest':'grass'};
+  // The actual measured regional elevation is the canonical base geometry.
+  // Seeded moisture changes fictional vegetation only; no invented elevation.
+  const height=Math.round(elevationAt(p))
+  const moisture=noise(p,110_000,seed+3)
+  return {height,biome:height<SEA_LEVEL?'water':height>5000||moisture<.24?'red-rock':moisture>.68?'forest':'grass'}
 }
 export function sampleVoxel(cell,seed=7841){
   validateCell(cell);const center=cell.map(v=>v+.5),n=Math.hypot(...center);
-  // Interior and far-space queries need no expensive surface noise.
-  if(n<RADIUS-2000)return 'rock'; if(n>RADIUS+2000)return 'air';
+  // Interior and far-space queries use the measured global extrema.
+  if(n<RADIUS-9000)return 'rock'; if(n>RADIUS+22000)return 'air';
   const {height,biome}=surface(center,seed),alt=n-RADIUS;
-  if(alt>height)return alt<0?'water':'air';
+  if(alt>height)return alt<SEA_LEVEL?'water':'air';
   return alt>height-1?(biome==='water'?'rock':biome):alt>height-5?'soil':'rock';
 }

@@ -1,3 +1,4 @@
+import districtRich from './mars/district-rich.mjs'
 import {position,surfaceHex,surface,chunkAddress,voxelAt,RADIUS,VOXEL_METRES} from './mars/planet.mjs'
 export const dirs=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
 export const terrain={},keys=[],spacing=6*VOXEL_METRES,origin=position(8,40)
@@ -26,7 +27,7 @@ for(let r=-15;r<=15;r++)for(let q=-17;q<=26;q++){
  const altitude=sample.height+h
  const voxel=voxelAt(at.map(n=>n*(1+altitude/RADIUS)))
  const chunk=chunkAddress(voxel).key
- terrain[k]={...cell,chunk,voxel,altitude,rich:hash(...voxel)>.62||k==='-2,0'}
+ terrain[k]={...cell,chunk,voxel,altitude,rich:districtRich.has(k)}
  keys.push(k)
 }
 for(const t of Object.values(terrain)){

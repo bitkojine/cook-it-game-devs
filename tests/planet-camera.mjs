@@ -60,3 +60,8 @@ test('orbital terrain uses resolution-filtered canonical world samples',async()=
  assert.ok(Number.isFinite(data.height))
  assert.equal(data.biome,surface(home,7841,100000).biome)
 })
+test('geographic globe is north-up and east-right at zero rotation',()=>{
+ const cam=planetCamera(position(0,0),0,maxMetresPerPixel(w,h))
+ const north=planetScreen(cam,w,h,position(20,0)),east=planetScreen(cam,w,h,position(0,20))
+ assert.ok(north[1]<h*.46);assert.ok(east[0]>w/2)
+})

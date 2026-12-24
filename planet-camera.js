@@ -11,7 +11,7 @@ export const minMetresPerPixel=(w,h)=>1/mapScale(w,h,LOCAL_MIN)
 export const maxMetresPerPixel=(w,h)=>2.23*RADIUS/Math.min(w,h)
 export function planetCamera(at,angle,mpp){
  const {up,east,north}=frame(at),c=Math.cos(angle),s=Math.sin(angle)
- return {up,right:add(mul(east,c),mul(north,-s)),down:add(mul(east,s),mul(north,c)),mpp}
+ return {up,right:add(mul(east,c),mul(north,-s)),down:add(mul(east,-s),mul(north,-c)),mpp}
 }
 export function planetPoint(cam,w,h,x,y,clip=false){
  let u=(x-w/2)*cam.mpp/RADIUS,v=(y-h*.46)*cam.mpp/RADIUS
@@ -36,7 +36,7 @@ export function planetGesture(cam,w,h,{dx,dy,factor,turn,x,y}){
  const c=Math.cos(turn),s=Math.sin(turn)
  const next={up:cam.up,right:add(mul(cam.right,c),mul(cam.down,-s)),down:add(mul(cam.right,s),mul(cam.down,c)),mpp:clamp(cam.mpp/factor,minMetresPerPixel(w,h),maxMetresPerPixel(w,h))}
  const target=planetPoint(next,w,h,x,y,true)
- const up=unit(align(target,anchor,next.up)),right=unit(align(target,anchor,next.right)),down=unit(cross(up,right))
+ const up=unit(align(target,anchor,next.up)),right=unit(align(target,anchor,next.right)),down=unit(cross(right,up))
  return {...next,up,right,down}
 }
 export function localOffset(origin,at){

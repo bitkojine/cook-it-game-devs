@@ -45,7 +45,7 @@ npm run test:surface
 node tests/release.mjs
 ```
 
-The last command checks the compiled Worker against the published version 23 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
+The last command checks the compiled Worker against the published version 24 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
 
 | Source | Responsibility |
 | --- | --- |
@@ -64,6 +64,14 @@ For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `
 
 ## Release and licensing
 
-Version 23 corresponds to source revision `e68e32adde31fed0e4d0d0cb6b33de7a4fd9e45c` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
+Version 24 corresponds to source revision `d58623aec7c55f64e8cb27d98cf62fdcdc2b1479` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
 
 Original code, procedural models, terrain and inline SVG artwork are available under the [MIT license](LICENSE). All graphics are generated from source. Three.js is distributed under [its MIT license](THREE-LICENSE). The esbuild build tool uses [MIT](ESBUILD-LICENSE). Preserve the applicable notices when redistributing. The package is marked private to prevent accidental npm publication. You can fork, modify, host and redistribute the game.
+
+## Real Mars geography and start menu
+
+The globe uses NASA's public Mars Global Surveyor Mars Orbiter Laser Altimeter (MOLA) MEGDR v2.0 topography (MEGT90N000CB.IMG, 4 pixels/degree, 1440 × 720, ~14.8 km per cell at the equator). The importer verifies its SHA-256, preserves every signed metre elevation without quantization, and generates a losslessly encoded build input. The original science data and labels are available from [NASA PDS Geosciences Node](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html); the source is pinned in mars/prepare-mola.mjs. Run npm run prepare:mars if invoking a script directly; npm run build/test/dev automatically prepares it via curl. No proprietary map service or credential is needed.
+
+Planetocentric latitude and east longitude are used; named landmarks come from the [USGS/IAU Gazetteer](https://planetarynames.wr.usgs.gov/). The sea level (-2,500 m relative to the Martian areoid) and vegetation are fictional terraforming design. The existing factory district is authored metre-scale terrain on measured regional elevation, not metre-resolution scientific measurements. The original crop-yield map is unchanged. No global construction is supported yet.
+
+The main menu opens on the complete Mars globe before connecting to the shared factory. Play or Resume requests current world state, flies from orbit into the factory, and supports reduced-motion entry. Menu returns to orbit without resetting the shared world or operator identity.
