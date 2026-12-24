@@ -73,7 +73,7 @@ function localTexture(){
   data.set([...rgb,t.h+128],k)
  }
  const tex=new T.DataTexture(data,LOCAL_SIZE,LOCAL_SIZE)
- tex.minFilter=tex.magFilter=T.NearestFilter;tex.needsUpdate=true
+ tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
  return tex
 }
 const vertexShader=`
@@ -92,6 +92,23 @@ const fragmentShader=`
   float h=dot(b,vec2(256.,1.))-32768.;
   float edge=clamp(min(uv.y,1.-uv.y)*180.*8.,0.,1.);
   return mix(uv.y<.5?poleMean.x:poleMean.y,h,edge);
+ }
+ // Fictional vegetation and surface material, not measured elevation.
+ // World-anchored continuous noise is band-limited per screen pixel so
+ // zooming never magnifies a fixed raster or creates shimmering texture.
+ float grainHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+ float grain(vec3 p){
+  vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(grainHash(i),grainHash(i+vec3(1,0,0)),f.x),mix(grainHash(i+vec3(0,1,0)),grainHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(grainHash(i+vec3(0,0,1)),grainHash(i+vec3(1,0,1)),f.x),mix(grainHash(i+vec3(0,1,1)),grainHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+ }
+ float groundMaterial(vec3 at){
+  // Cross-fade neighbouring 4:1 world-scale octaves; no zoom-dependent
+  // random reseeding and no fictional hills or craters.
+  float octave=clamp(log(max(mpp*8.,2.))/log(4.),1.,9.);
+  float low=pow(4.,floor(octave)),high=low*4.;
+  float fade=smoothstep(0.,1.,fract(octave));
+  vec3 metres=at*R;
+  return mix(grain(metres/low),grain(metres/high),fade)-.5;
  }
  vec3 palette(float h,float lat){
   if(h<SEA){float d=clamp((SEA-h)/4700.,0.,1.);return vec3(36.,119.,150.)-d*vec3(18.,54.,45.);}
@@ -116,6 +133,11 @@ const fragmentShader=`
   float slope=elev(uv-vec2(0.,step/180.))-elev(uv+vec2(0.,step/180.))+elev(uv-vec2(step/360.,0.))-elev(uv+vec2(step/360.,0.));
   float rel=clamp(slope/max(800.,mpp*.045),-8.,8.);float ex=exp(2.*rel);float shade=1.+.28*(ex-1.)/(ex+1.);
   vec3 rgb=palette(h,lat);
+  // The regional MOLA grid cannot supply metre-scale measured relief.
+  // Render the imagined terraformed surface as colour detail only, with
+  // steadily finer material scales as the camera approaches the ground.
+  float detail=groundMaterial(at)*(1.-smoothstep(3000.,18000.,mpp));
+  rgb*=1.+detail*(h<SEA?.10:.23);
   vec2 local=vec2(dot(homeEast,at),dot(homeNorth,at))*R;
   if(mpp<30.&&dot(homeUp,at)>0.&&length(local)<230.){
    vec4 t=texture2D(district,local/464.+.5);rgb=t.rgb*255.;h=t.a*255.-128.;shade=1.;
