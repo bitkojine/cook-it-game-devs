@@ -2,7 +2,7 @@
 
 [Play Mechanical Munchies](https://munch.robertasrudys.com/) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
-Build a burger factory in a shared district on green Mars. Robots haul ingredients, construct machines and dismantle them. Everyone shares the same production line. Anyone can change it.
+Build a burger factory in a shared district on green Mars. Robots haul ingredients, construct machines and dismantle them. Everyone shares the same production line. Anyone can change it. Digital robot faces reflect seven activity-driven emotions without affecting gameplay.
 
 ## First flight
 
@@ -43,13 +43,14 @@ npm run test:surface
 node tests/release.mjs
 ```
 
-The last command checks the compiled Worker against the published version 16 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
+The last command checks the compiled Worker against the published version 17 checksum. It is a release check for an unmodified checkout. Use the other tests while developing. Run `node forecast.mjs` for a scripted opening-strategy comparison.
 
 | Source | Responsibility |
 | --- | --- |
 | index.html, app.js | Touch controls, menus, client synchronization |
 | view.js, surface.js, water.js, walking.js | Three.js instances, terrain chunks, prop anchoring |
 | world.mjs, mars/planet.mjs | Six-way routes, recipes, Mars coordinates and voxel sampling |
+| emotions.js | Display-only expression vocabulary and event mapping |
 | construction.mjs | Shared preflight and server construction validation |
 | sim.mjs, mars/simulation.mjs | Worker jobs, logistics, deadlines and operator accounts |
 | worker.js | HTTP entry point, authoritative clock and optimistic writes |
@@ -60,6 +61,6 @@ For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `
 
 ## Release and licensing
 
-Version 16 corresponds to source revision `26ebd4e7139f4893e042097d25805b36034e3741` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
+Version 17 corresponds to source revision `d242e84bbd6019ce278cb6d39586360fa94678ed` in the hosting repository. The public Git history has its own commit IDs. Older game versions remain in Git history.
 
 Original code, procedural models, terrain and inline SVG artwork are available under the [MIT license](LICENSE). All graphics are generated from source. Three.js is distributed under [its MIT license](THREE-LICENSE). The esbuild build tool uses [MIT](ESBUILD-LICENSE). Preserve the applicable notices when redistributing. The package is marked private to prevent accidental npm publication. You can fork, modify, host and redistribute the game.

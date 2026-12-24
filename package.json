@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node dev.mjs",
     "build": "node build.mjs",
-    "test": "node --test --test-isolation=none tests/mars/*.mjs test.mjs tests/water.mjs tests/walking.mjs tests/movement-input.mjs tests/construction.mjs",
+    "test": "node --test --test-isolation=none tests/mars/*.mjs test.mjs tests/water.mjs tests/walking.mjs tests/movement-input.mjs tests/construction.mjs tests/emotions.mjs",
     "test:worker": "node --test tests/worker.mjs",
     "dev": "node dev.mjs",
     "test:surface": "node tests/surface.mjs"

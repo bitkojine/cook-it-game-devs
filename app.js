@@ -1,6 +1,7 @@
 import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
 import {checkPlan} from './construction.mjs'
+import {emotion,faces} from './emotions.js'
 import {terrain,types,duration,capacity} from './world.mjs'
 const $=id=>document.getElementById(id)
 const shapes={
@@ -152,7 +153,7 @@ function dialogContent(){
   if(s.me.last)body+='<p>Last contract · '+s.me.last.filled+'/'+s.me.last.goal+'</p>'
   body+=s.log.map(f=>'<br>Flight '+f.fleet+' · '+f.shipped+' shipped').join('')
  }else if(dialog==='Workers'){
-  body=s.workers.map(w=>'<p><b>Bot '+w.id+'</b> · '+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
+  body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
  }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan and pinch to zoom. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
  if($('copy').innerHTML!==body)$('copy').innerHTML=body
 }

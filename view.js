@@ -1,4 +1,5 @@
 import {spawnWalk,walk,look} from './walking.js'
+import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
 import {visible,anchor} from './surface.js'
 import * as T from 'three'
@@ -345,8 +346,11 @@ export function makeView(canvas){
    box(white,0,.98,0,1.13,1.1,.94)
    box(white,0,1.67,0,1.48,.98,1.18)
    box(shade,0,1.66,.58,1.31,.72,.21)
+   const expression=emotion(w,s,time),face=faces[expression]
+   for(const pixel of facePixels(expression,(t+w.id)%4<.14)){
+    p('b',face.color,x+pixel.x,y+1.66+pixel.y,z+.706,.11,.11,.035,0,0,0,true)
+   }
    for(const a of [-1,1]){
-    box(cyan,a*.31,1.72,.7,.21,(t+w.id)%4<.16?.06:.34,.09,0,(w.happy>time?.83:work?-.6:0)*a)
     box(steel,a*.34,.27,moving?a*.24*Math.cos(phase):.06,.47,.47,.68)
     box(accent,a*.74,1+(work?.35*Math.sin(phase):0),.28,.35,.72,.39,0,a*.2)
    }
