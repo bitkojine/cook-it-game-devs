@@ -1,3 +1,4 @@
+import {makeWater} from './water.js'
 import {visible,anchor} from './surface.js'
 import * as T from 'three'
 import {terrain,keys,types,spacing,dirs} from './world.mjs'
@@ -48,34 +49,25 @@ export function makeView(canvas){
  }
  const floor=layer(false),fixed=layer(true),live=layer(false)
  function rnd(seed){return ()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}}
- const water=new T.Mesh(new T.PlaneGeometry(1200,1200),new T.MeshStandardMaterial({color:0x198dbd,roughness:.48}))
- water.rotation.x=-Math.PI/2;water.position.y=-1.24;scene.add(water)
+ const water=makeWater(scene)
  const paint={farm:0xe8a02a,grill:gold,mill:0xd98622,oven:orange,port:blue,garage:0x528cc4,road:0xe4c077}
  function rebuild(s){
   const p=fixed.put
   const {columns,props}=visible(cx,cz,w/scale/2,extent,cos,sin)
   fixed.reset();floor.reset()
-  for(const {tint,x,z,y,east,south,stream} of columns){
+  water.update(columns,p)
+  for(const {tint,x,z,y,east,south,water:wet} of columns){
+   if(wet)continue
    floor.put('grass',tint,x,y,z,1.001,1,1.001)
    const low=Math.min(east,south)
    if(low>=y)continue
-   if(stream){
-    floor.put('b',0x52ccf6,x,(y+low)/2-.01,z,1,y-low-.02,1)
-    if(south<y)floor.put('b',0xc3eeff,x,south+.09,z+.68,1,.21,.6)
-    if(east<y)floor.put('b',0xc3eeff,x+.68,east+.09,z,.6,.21,1)
-   }else{
-    floor.put('b',[0xcb6231,0xe57940,0xb75532,0xc65827][Math.abs(x*7+z)%4],x,(y+low)/2-.01,z,1,y-low-.02,1)
-    floor.put('b',y>1?0xf69950:0x719f3c,x,y-.34,z,1.005,.63,1.005)
-   }
+   floor.put('b',[0xcb6231,0xe57940,0xb75532,0xc65827][Math.abs(x*7+z)%4],x,(y+low)/2-.015,z,1,y-low+.01,1)
+   floor.put('b',y>1?0xf69950:0x719f3c,x,y-.34,z,1.005,.63,1.005)
   }
-  for(const {k,x,z,h,forest,water,stream} of props){
+  for(const {k,x,z,h,forest,water:wet} of props){
+   if(wet)continue
    const rr=rnd(Math.round(x*13+z*541+170000))
    const t=s.structures[k]?.type
-   if(water){
-    if(stream)continue
-    for(let i=0;i<5;i++)p('b',0x66cfd4,x+rr()*4-2,-1.22,z+rr()*4-2,.4+rr(),.03,.095)
-    continue
-   }
    const part=(g,col,a,y,b,...args)=>p(g,col,x+a,h+y,z+b,...args)
    const box=(...a)=>part('b',...a),disc=(...a)=>part('c',...a)
    if(!t){
@@ -257,7 +249,8 @@ export function makeView(canvas){
   return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,h:a.h+(b.h-a.h)*f}
  }
  let oldX=0,oldZ=0,oldExtent=0,oldHalf=0
- function render(s,time,marks,building){
+ function render(s,time,marks,building,waterTime=time){
+  water.tick(waterTime)
   if(w!==canvas.clientWidth||h!==canvas.clientHeight)resize()
   const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
   if(dirty||w/scale/2>oldHalf+4||last!==key||Math.hypot(cx-oldX,cz-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){

@@ -222,7 +222,7 @@ function frame(ms){
    $('flag').style.left=x+'px';$('flag').style.top=y+'px'
    text('flag',focus?(state.structures[flag]?name(flag):mode==='inspect'?'Land':types[mode]?.label):'Rich soil')
   }
-  view.render(state,now(),inspect?[inspect]:marks,mode==='inspect'?false:mode)
+  view.render(state,now(),inspect?[inspect]:marks,mode==='inspect'?false:mode,ms/1000)
  }
  requestAnimationFrame(frame)
 }

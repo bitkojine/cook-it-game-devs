@@ -17,7 +17,7 @@ export function sample(x,z){
  }
  return cell(...near)
 }
-const top=t=>t.stream?t.h-.1:t.water?-1.24:t.h
+export const top=t=>t.stream?t.h-.1:t.water?-1.24:t.h
 const size=16
 function block(bx,bz){
  const k=bx+','+bz
@@ -26,10 +26,10 @@ function block(bx,bz){
  for(let x=bx*size;x<(bx+1)*size;x++)for(let z=bz*size;z<(bz+1)*size;z++){
   const t=sample(x,z)
   if(x===Math.round(t.x)&&z===Math.round(t.z))props.push(t)
-  if(t.water&&!t.stream)continue
+
   const y=top(t),east=top(sample(x+1,z)),south=top(sample(x,z+1))
   const shades=t.rich?[0x70ac48,0x77b04d,0x71aa48]:[0x91c652,0x94c955,0x98c957]
-  columns.push({x,z,y,east,south,stream:t.stream,tint:t.stream?0x2da4dc:shades[Math.floor(hash(x,z,38)*3)]})
+  columns.push({x,z,y,east,south,water:t.water,stream:t.stream,tint:shades[Math.floor(hash(x,z,38)*3)]})
  }
  const result={columns,props}
  blocks.set(k,result)
