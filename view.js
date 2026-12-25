@@ -5,7 +5,7 @@ import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
 import {checkPlan} from './construction.mjs'
 import {cliffFaces} from './visual-geometry.mjs'
-import {completedBuilds,routeSegments} from './build-feedback.mjs'
+import {completedBuilds,routeSegments,planStatus} from './build-feedback.mjs'
 import {buildingModel} from './building-model.mjs'
 import {visible,sample,top} from './surface.js'
 import {makePlanetOverview} from './planet-overview.js'
@@ -349,7 +349,20 @@ export function makeView(canvas){
    const goldMark=plan.bot==null?0xe7bd65:0xffe6a1
    mark(plan.k,plan.remove?0xff483a:goldMark)
    if(plan.path)routePreview(plan.path,goldMark,true)
-   else if(!plan.remove)for(const a of [-2,2])for(const b of [-2,2])p('b',gold,v.x+a,v.h+.88,v.z+b,.18,1.76,.18)
+   else if(!plan.remove){
+    const job=planStatus(s,plan,time)
+    if(plan.type!=='road'){
+     // A dedicated material staging pad and visible scaffold make queued
+     // construction distinguishable from ordinary land, even before a bot arrives.
+     p('b',steel,v.x,v.h+.15,v.z,3.8,.22,3.8)
+     p('b',metal,v.x,v.h+.32,v.z,3.5,.12,3.5)
+     for(const a of [-1,1])for(const b of [-1,1]){
+      p('b',gold,v.x+a*1.78,v.h+1,v.z+b*1.78,.19,1.76,.19)
+      p('b',steel,v.x+a*1.15,v.h+.55,v.z+b*1.15,.82,.42,.82)
+     }
+     for(let i=0;i<5;i++)p('b',i<Math.floor(job.progress*5)?0x72d48c:0x354e53,v.x-1.6+i*.8,v.h+2.35,v.z+1.85,.68,.22,.21,0,0,0,true)
+    }else p('b',goldMark,v.x,v.h+.16,v.z,1.8,.15,1.8)
+   }
   }
   const blocked=building&&marks.length&&!!checkPlan(s,{action:building==='remove'?'remove':'build',type:building,cells:marks}).error
   const markColor=blocked||building==='remove'?0xff6134:0xafffa1

@@ -26,6 +26,10 @@ export function checkPlan(s,op){
  const start=cells[0],end=cells.at(-1)
  if(wire){
   const a=s.structures[start],b=s.structures[end],item=types[a?.type]?.output
+  const buildingAt=k=>s.plans.find(p=>p.k===k&&!p.remove&&!p.path)
+  const pendingStart=buildingAt(start),pendingEnd=buildingAt(end)
+  if(!a&&pendingStart&&types[pendingStart.type]?.output)return reject('Wait for '+types[pendingStart.type].label+' to finish building')
+  if(!b&&pendingEnd&&item&&inputSlot({type:pendingEnd.type},item))return reject('Wait for '+types[pendingEnd.type].label+' to finish building')
   if(!item||a.removing||!inputSlot(b,item)||a.type===b.type)return reject('Connect a producer to a matching input')
   if(s.belts.some(l=>l.path[0]===start))return reject('Output already connected')
  }

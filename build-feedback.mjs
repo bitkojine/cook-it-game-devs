@@ -15,3 +15,18 @@ export function routeSegments(cells,terrain){
   return [{a,b,yaw:Math.atan2(-dz,dx),dx,dz}]
  })
 }
+
+// The job belongs to the authoritative plan. Never invent work progress while
+// it is queued or a robot is still walking to the site.
+export function planStatus(s,plan,time){
+ const job=s.workers.find(w=>w.id===plan.bot)?.job
+ if(!job||!['build','remove','wire'].includes(job.kind))return {phase:'queued',progress:0,seconds:null}
+ const connecting=job.kind==='wire'
+ if(!connecting&&time<job.arrive)return {phase:'travelling',progress:0,seconds:Math.ceil(job.arrive-time),bot:plan.bot}
+ const start=connecting?job.start:job.arrive
+ const progress=Math.min(.99,Math.max(0,(time-start)/Math.max(1,job.finish-start)))
+ return {phase:connecting?'connecting':plan.remove?'salvaging':'building',progress,seconds:Math.max(0,Math.ceil(job.finish-time)),bot:plan.bot}
+}
+export function planAt(s,k){
+ return s.plans.find(p=>p.k===k||p.path?.slice(1,-1).includes(k))
+}

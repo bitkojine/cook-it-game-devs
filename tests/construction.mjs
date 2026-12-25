@@ -28,3 +28,12 @@ test('queued construction path and low stock are rejected preflight and server-s
  assert.equal(checkPlan(s,op).error,'Not enough alloy · salvage a building')
  assert.equal(command(s,op,'operator'),'Not enough alloy · salvage a building')
 })
+
+test('matching conveyor endpoint under construction has a specific truthful reason',()=>{
+ const s=create(0)
+ s.structures['0,0']={type:'oven',output:2}
+ s.plans.push({k:'0,1',type:'grill'})
+ const op={action:'build',type:'belt',cells:['0,0','0,1']}
+ assert.equal(checkPlan(s,op).error,'Wait for Grill to finish building')
+ assert.equal(command(s,op,'operator'),'Wait for Grill to finish building')
+})
