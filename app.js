@@ -185,11 +185,15 @@ function update(){
   text(item,Object.values(s.structures).reduce((sum,b)=>sum+(types[b.type].output===item?b.output:0),item==='burger'?s.delivered:0))
  }
  const order=s.signed,active=order?.status==='active'
+ $('flight').classList.toggle('unsigned',!order)
+ $('clock').hidden=!order
+ $('contract-kind').hidden=!order
+ $('flight-progress').hidden=!order
  text('clock',online?countdown(active?order.deadline:s.due):'Offline')
  const {total,loaded}=contractProgress(s)
- text('fleetname',order?.status==='fulfilled'?'Cargo sealed · +'+order.reward+' credits':order?.status==='missed'?'Cutoff missed · +'+order.miss+' debt':'Deliver '+total+' Burgers')
+ text('fleetname',!order?'Fleet orders':order.status==='fulfilled'?'Cargo sealed · +'+order.reward+' credits':order.status==='missed'?'Cutoff missed · +'+order.miss+' debt':'Deliver '+total+' Burgers')
  text('count',loaded+' / '+total)
- text('contract-kind',active?(order.rush?'Rush cutoff':'Signed contract'):order?'Launch in':s.rush?'Standard or rush':'Available contract')
+ text('contract-kind',active?(order.rush?'Rush cutoff':'Signed contract'):'Launch in')
  $('fill').style.width=loaded/total*100+'%'
  const k=marks[0]
  if(mode==='remove'){

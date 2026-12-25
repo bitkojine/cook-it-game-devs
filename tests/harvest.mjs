@@ -25,6 +25,8 @@ try{
  // and voluntary; opening/closing it and toggling hints never edits the world.
  assert(await p.locator('#actions').isHidden())
  assert(await p.locator('#panel').isHidden())
+ assert.equal(await p.locator('#fleetname').textContent(),'Fleet orders')
+ assert(await p.locator('#clock').isHidden(),'An unsigned contract should not create time pressure')
  await snapshot('discovery-first')
  await p.locator('#menu').click()
  await p.locator('#start-harvest').filter({hasText:'Show first-delivery hints'}).waitFor()
