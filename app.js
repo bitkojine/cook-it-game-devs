@@ -6,7 +6,7 @@ import {MovementInput} from './movement-input.js'
 import {MapPointers} from './map-pointers.js'
 import {checkPlan} from './construction.mjs'
 import {planStatus,planAt} from './build-feedback.mjs'
-import {suggestFirstRoute,suggestFirstGrill} from './first-harvest.mjs'
+import {suggestFirstRoute,suggestRecoveryStage} from './first-harvest.mjs'
 import {contractProgress,productionReport,stageLabel} from './production-report.mjs'
 import {emotion,faces} from './emotions.js'
 import {terrain,types,duration,capacity} from './world.mjs'
@@ -116,7 +116,7 @@ async function sync(op){
    choose('inspect')
    if(op.action==='pledge')notify('Manifest signed')
    else{
-    inspect=harvestGuide&&(op.type==='grill'||op.type==='belt')?null:op.cells[0]
+    inspect=harvestGuide&&op.action==='build'?null:op.cells[0]
     const count=op.cells.length,label=types[op.type]?.label||'Site'
     notify(op.action==='remove'?'Salvage queued · bots will recover alloy':op.type==='belt'?'Conveyor queued · bots will connect the route':count>1?count+' road tiles queued · bots will build them':label+' queued · bots will build it')
    }
@@ -154,14 +154,14 @@ function getHarvestPlan(s){
   if(status==='delivered')harvestPlan={title:'First delivery!',detail:'Your conveyor delivered '+(p.item==='bun'?'a bun':p.item==='tomato'?'a tomato':p.item==='burger'?'a burger':p.item)+' to a working machine. Ready for fleet orders.',button:'Fleet orders',kind:'fleet'}
   else if(status==='queued'||status==='connected')harvestPlan={title:status==='queued'?'Crew building your route':'Your conveyor is running',detail:status==='queued'?'Watch a robot connect the tiles you selected.':'Watch for the first cargo to reach its destination.',button:'Follow',kind:'follow',cells:p.path}
   else{
-   const missing=!Object.values(s.structures).some(b=>b.type==='grill'&&!b.removing)
-   const queued=s.plans.find(p=>p.type==='grill'&&!p.remove)
-   const grill=missing&&!queued&&suggestFirstGrill(s)
-   const route=!missing&&suggestFirstRoute(s)
-   if(grill)harvestPlan={title:'Your first harvest',detail:'Buns and tomatoes need a grill. Preview a useful plot, then place it.',button:'Plan grill',kind:'grill',cells:[grill]}
-   else if(queued&&missing)harvestPlan={title:'The grill is being built',detail:'When the crew finishes, connect ingredients to it.',button:'Follow',kind:'follow',cells:[queued.k]}
-   else if(route)harvestPlan={title:status==='lost'?'Build a new route':'Your first conveyor',detail:name(route.cells[0])+' → '+name(route.cells.at(-1))+'. Preview the route, then place it to deliver real cargo.',button:'Plan route',kind:'belt',cells:route.cells}
-   else harvestPlan={title:'Your first delivery',detail:missing?'Build a grill to join the food chain.':'Find a free output and an input that needs supplies. Check Fleet for the current bottleneck.',button:missing?'Build grill':'Fleet',kind:missing?'manualGrill':'inspectFleet'}
+   const recovery=suggestRecoveryStage(s),route=!recovery&&suggestFirstRoute(s)
+   if(recovery){
+    const type=recovery.type,label=types[type].label,grill=type==='grill'
+    if(recovery.queued)harvestPlan={title:grill?'The grill is being built':label+' is being built',detail:'When the crew finishes, we can restore the next part of the food chain.',button:'Follow',kind:'follow',cells:[recovery.queued]}
+    else if(recovery.cell)harvestPlan={title:grill?'Your first harvest':'Restore the food chain',detail:grill?'Buns and tomatoes need a grill. Preview a useful plot, then place it.':label+' is missing. '+types[type].desc+' Preview a useful plot, then place it.',button:grill?'Plan grill':'Plan '+label.toLowerCase(),kind:type,cells:[recovery.cell]}
+    else harvestPlan={title:'Restore the food chain',detail:s.stock<types[type].cost?'Not enough alloy for '+label+'. Salvage a building or conveyor to recover alloy.':'No reachable vacant site for '+label+'. Inspect the factory before building.',button:'Fleet',kind:'inspectFleet'}
+   }else if(route)harvestPlan={title:status==='lost'?'Build a new route':'Your first conveyor',detail:name(route.cells[0])+' → '+name(route.cells.at(-1))+'. Preview the route, then place it to deliver real cargo.',button:'Plan route',kind:'belt',cells:route.cells}
+   else harvestPlan={title:'Your first delivery',detail:'Find a free output and an input that needs supplies. Check Fleet for the current bottleneck.',button:'Fleet',kind:'inspectFleet'}
   }
  }
  return harvestPlan
@@ -171,7 +171,7 @@ function showHarvest(s){
  action(p.title,p.detail)
  $('skip-harvest').hidden=false
  $('quick').hidden=false;text('quick',p.button)
- $('quick').disabled=!online&&['grill','belt','manualGrill'].includes(p.kind)
+ $('quick').disabled=!online&&Object.hasOwn(types,p.kind)
 }
 function endHarvest(){
  harvestGuide=false
@@ -289,11 +289,12 @@ $('quick').onclick=()=>{
  const p=getHarvestPlan(state)
  if(p.kind==='fleet'){endHarvest();open('Fleet');return}
  if(p.kind==='inspectFleet'){open('Fleet');return}
- if(p.kind==='manualGrill'){tabs('Process');return}
  if(p.kind==='follow'){view.home(p.cells[Math.floor(p.cells.length/2)]);return}
  const error=checkPlan(state,{action:'build',type:p.kind,cells:p.cells}).error
  if(error){notify(error);return}
- tabs(p.kind==='belt'?'Route':'Process');choose(p.kind)
+ const category=Object.keys(categories).find(c=>categories[c].includes(p.kind))
+ if(!category)return
+ tabs(category);choose(p.kind)
  marks=[...p.cells];view.home(marks[Math.floor(marks.length/2)]);update()
 }
 $('skip-harvest').onclick=endHarvest
