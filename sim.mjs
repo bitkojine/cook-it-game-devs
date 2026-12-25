@@ -1,12 +1,13 @@
 import {terrain,types,duration,capacity} from './world.mjs'
 import * as fleet from './mars/simulation.mjs'
 import {inputSlot as slot,checkPlan} from './construction.mjs'
+import {rememberFirstRoute,firstRouteConnected,firstRouteDelivered,firstRouteRemoved} from './first-harvest.mjs'
 function belt(path){return {path,items:[]}}
 function receive(s,k,item){
  const b=s.structures[k],field=slot(b,item)
  if(!field)return
- if(b.type==='port'){s.delivered++;allocate(s)}
- else if(b[field]<capacity(b.type))b[field]++
+ if(b.type==='port'){s.delivered++;allocate(s);return true}
+ else if(b[field]<capacity(b.type)){b[field]++;return true}
 }
 // Missed rush cargo stays on board. Release only its unfilled reservation.
 export function reserved(s,c){
@@ -164,6 +165,7 @@ function complete(s,w){
   const p=s.plans.find(p=>p.bot===w.id)
   s.plans.splice(s.plans.indexOf(p),1)
   s.belts.push(belt(p.path))
+  firstRouteConnected(s,p.path)
   s.rev++
  }else{
   const p=s.plans.find(p=>p.k===w.k&&p.bot===w.id)
@@ -172,6 +174,7 @@ function complete(s,w){
   if(p.remove){
    s.belts=s.belts.filter(l=>{
     if(!l.path.includes(p.k))return true
+    firstRouteRemoved(s,l.path)
     s.stock+=2*(l.path.length-1)
     return false
    })
@@ -201,7 +204,10 @@ function step(s){
  if(s.now>=s.due)launch(s)
  for(const l of s.belts){
   const a=l.path[0],k=l.path.at(-1),src=s.structures[a],dst=s.structures[k]
-  while(l.items[0]?.end<=s.now)receive(s,k,l.items.shift().item)
+  while(l.items[0]?.end<=s.now){
+   const {item}=l.items.shift()
+   if(receive(s,k,item))firstRouteDelivered(s,l.path,item)
+  }
   const item=types[src.type].output,f=slot(dst,item)
   if(f&&!src.removing&&src.output>s.workers.filter(w=>w.job?.from===a).length&&dst[f]+incoming(s,k,item)<capacity(dst.type)){
    src.output--;l.items.push({item,start:s.now,end:s.now+2*(l.path.length-1)})
@@ -270,7 +276,10 @@ export function command(s,op,id){
  const {error,bill,wire,remove,target,start}=checkPlan(s,op)
  if(error)return error
  s.stock-=bill
- if(wire)s.plans.push({k:start,type:'belt',path:cells})
+ if(wire){
+  s.plans.push({k:start,type:'belt',path:cells})
+  if(op.firstHarvest===true)rememberFirstRoute(s,id,cells)
+ }
  else for(const k of cells){
   if(remove&&s.structures[k])s.structures[k].removing=true
   s.plans.push({k,type:remove?target:op.type,remove})
