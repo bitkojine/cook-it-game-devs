@@ -5,6 +5,7 @@ import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
 import {MapPointers} from './map-pointers.js'
 import {checkPlan} from './construction.mjs'
+import {planStatus,planAt} from './build-feedback.mjs'
 import {suggestFirstRoute,suggestFirstGrill} from './first-harvest.mjs'
 import {contractProgress,productionReport,stageLabel} from './production-report.mjs'
 import {emotion,faces} from './emotions.js'
@@ -201,8 +202,12 @@ function update(){
   const selected=mode==='belt'||mode==='road'?marks.length+' tiles · '+(mode==='belt'?'one-way cargo':'two-way path'):(terrain[k]?.rich?'Rich soil':'Grassland')+' · Ready to build'
   action(types[mode].label+' · '+bill+' of '+s.stock+' alloy',!online?'Offline · placement paused':!k?hint:error||selected,'Place',!online||!k||!!error)
  }else if(inspect){
-  const b=s.structures[inspect],v=terrain[inspect],plan=s.plans.find(p=>p.k===inspect)
-  if(plan)action(types[plan.type].label,plan.bot!=null?'Bot '+plan.bot+' · '+(plan.remove?'Salvaging':'Building'):'Waiting for a free bot')
+  const b=s.structures[inspect],v=terrain[inspect],plan=planAt(s,inspect)
+  if(plan){
+   const job=planStatus(s,plan,now())
+   const detail=job.phase==='queued'?'Queued · waiting for a free bot':job.phase==='travelling'?'Bot '+job.bot+' on the way · '+job.seconds+'s to site':'Bot '+job.bot+' '+job.phase+' · '+Math.floor(job.progress*100)+'%'+(job.seconds?' · '+job.seconds+'s left':' · finishing')
+   action(types[plan.type].label+' · '+(plan.remove?'salvage':'construction'),(online?'':'Last known · ')+detail)
+  }
   else if(b){
    const spec=types[b.type]
    const detail=spec.second?'Buns '+b.input+' + tomatoes '+b.second+' → burgers '+b.output:spec.output?[(spec.input?spec.input+' '+b.input+'/4':'Harvest'),spec.output+' '+b.output+'/'+capacity(b.type)].join(' → ')+' · '+(b.output===capacity(b.type)?'Full':spec.input&&!b.input?'Waiting':'Cycle '+b.progress+'/'+Math.ceil(duration(inspect,b.type))+'s'):b.type==='port'?s.delivered+' burgers ready for pickup':spec.desc
