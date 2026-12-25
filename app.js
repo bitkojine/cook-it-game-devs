@@ -79,6 +79,8 @@ async function sync(op){
   if(res.status===202){if(mainMenu)text('menu-status','Catching up on factory production…');else notify('Catching up on production…');return}
   if(!res.ok)throw Error('HTTP '+res.status)
   state=await res.json();stamp=performance.now();online=true
+  if(state.signed?.status==='fulfilled'&&lastStatus==='active'&&lastFleet===state.fleet)notify('Cargo sealed · +'+state.signed.reward+' credits')
+  lastStatus=state.signed?.status
   if(lastFleet&&lastFleet!==state.fleet)notify('Fleet launched · '+state.log[0].shipped+' burgers shipped')
   lastFleet=state.fleet
   if(state.error)notify(state.error)
@@ -100,6 +102,10 @@ function submit(op){
  if(waiting){queued=op;const wait=setInterval(()=>{if(!waiting){clearInterval(wait);queued=null;sync(op)}},40)}
  else sync(op)
 }
+function countdown(deadline){
+ const left=Math.max(0,Math.ceil(deadline-now()))
+ return Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+}
 function now(){return state.serverTime/1000+Math.min(1.5,(performance.now()-stamp)/1000)}
 function action(label,desc,btn,disabled=false){
  text('mode',label);text('detail',desc)
@@ -117,12 +123,12 @@ function update(){
  for(const item of ['wheat','tomato','burger']){
   text(item,Object.values(s.structures).reduce((sum,b)=>sum+(types[b.type].output===item?b.output:0),item==='burger'?s.delivered:0))
  }
- const left=Math.max(0,Math.ceil(s.due-now()))
- text('clock',online?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Offline')
+ const order=s.signed,active=order?.status==='active'
+ text('clock',online?countdown(active?order.deadline:s.due):'Offline')
  const {total,loaded}=contractProgress(s)
- text('fleetname','Deliver '+total+' Burgers')
+ text('fleetname',order?.status==='fulfilled'?'Cargo sealed · +'+order.reward+' credits':order?.status==='missed'?'Cutoff missed · +'+order.miss+' debt':'Deliver '+total+' Burgers')
  text('count',loaded+' / '+total)
- text('contract-kind',s.pledge?'Signed contract':'Available contract')
+ text('contract-kind',active?(order.rush?'Rush cutoff':'Signed contract'):order?'Launch in':s.rush?'Standard or rush':'Available contract')
  $('fill').style.width=loaded/total*100+'%'
  const k=marks[0]
  if(mode==='remove'){
@@ -148,7 +154,7 @@ function update(){
  else action('','')
  if($('panel').open)dialogContent()
 }
-let reportState,reportCache,dialogHTML
+let lastStatus,reportState,reportCache,dialogHTML
 function currentReport(s){if(reportState!==s){reportState=s;reportCache=productionReport(s)}return reportCache}
 const fleetStages=['farm','mill','oven','garden','grill','port']
 const fleetMarkup='<div class="fleet-summary"><strong id="fleet-cargo"></strong><span id="fleet-cargo-label"></span><small id="fleet-reservations"></small></div><div class="fleet-info"><span id="fleet-time"></span><span id="fleet-account"></span></div><p id="fleet-contract-status"></p><section class="production-focus"><small id="production-freshness"></small><b id="production-title"></b><p id="production-detail"></p></section><h3>Food chain</h3><div class="chain">'+fleetStages.map(t=>'<div class="chain-row">'+icon(t)+'<div><b>'+types[t].label+'</b><small id="stage-'+t+'"></small></div><span id="output-'+t+'"></span></div>').join('')+'</div><p class="crew-summary" id="crew-summary"></p><p id="fleet-last" hidden></p><section id="fleet-history" hidden><h3>Recent flights</h3>'+Array.from({length:5},(_,i)=>'<p id="flight-history-'+i+'" hidden></p>').join('')+'</section>'
@@ -158,20 +164,29 @@ function fleetContent(s){
  if(dialogHTML!==fleetMarkup){$('copy').innerHTML=fleetMarkup;dialogHTML=fleetMarkup}
  $('focus-production').hidden=!(report.focus.key||report.focus.build)
  $('sign').hidden=c.signed||!c.canSign;$('sign').disabled=!online
- text('sign','Sign for '+c.total+' burgers')
+ const r=s.rush,o=s.signed
+ $('rush').hidden=!r||c.signed
+ $('rush').disabled=!online||!!r&&now()>=r.closes
+ if(r)text('rush','Sign rush · '+r.goal+' burgers in '+countdown(r.deadline)+'\n+'+r.reward+' credits on fill · Miss +'+(r.advance+r.penalty)+' debt')
+ text('sign','Sign standard · '+c.total+' burgers in '+countdown(s.due)+'\n+8 credits on fill · Miss +5 debt')
  text('focus-production',report.focus.build?'Build '+types[report.focus.build].label:'Show affected site')
  text('fleet-cargo',c.loaded+' / '+c.total)
- text('fleet-cargo-label',c.signed?'Your cargo allocated':'Cargo available if you sign')
+ text('fleet-cargo-label',c.signed?'Your cargo allocated':'Available for standard')
  text('fleet-reservations',s.delivered+' burgers loaded · '+c.earlier+' still owed to earlier signers')
- text('fleet-time','Flight '+s.fleet+' · '+$('clock').textContent)
+ text('fleet-time','Flight '+s.fleet+' · '+countdown(s.due))
  text('fleet-account','Credit '+s.me.credit+' · Debt '+s.me.debt)
- text('fleet-contract-status',c.signed?(c.remaining?c.remaining+' burgers still needed':'Contract cargo complete')+' · signed for '+c.total:c.canSign?'Sign to earn 2 credits now, 8 on completion; missed flight adds 5 debt.':'Signing opens on the next flight.')
+ const extra=o?.extra??Math.min(3,s.me.debt)
+ const status=o?.status==='missed'?'Missed cutoff · +'+o.miss+' personal debt.':
+  o?.status==='fulfilled'?'Cargo sealed · +'+o.reward+' credits paid.':
+  o?(o.rush?'Rush':'Standard')+' · '+c.remaining+' needed in '+countdown(o.deadline)+'. Fill +'+o.reward+' credits · Miss +'+o.miss+' debt.':
+  c.canSign?'Sign for +2 credits now.'+(r?' Rush signing closes in '+countdown(r.closes)+'.':''):'Signing opens next flight.'
+ text('fleet-contract-status',status+(extra&&o?.status!=='missed'&&(o||c.canSign)?' Goal includes '+extra+' extra. Fill to clear '+extra+' debt at launch.':''))
  text('production-freshness',online?'Live production check':'Last known production check · offline')
  text('production-title',report.focus.title);text('production-detail',report.focus.detail)
  for(const r of report.rows){text('stage-'+r.type,stageLabel(r));text('output-'+r.type,r.type==='port'?s.delivered+' loaded':r.output+' ready')}
  text('crew-summary','Bots: '+report.crew.hauling+' hauling · '+report.crew.building+' building · '+report.crew.idle+' idle')
  $('fleet-last').hidden=!s.me.last
- if(s.me.last)text('fleet-last','Last contract · '+s.me.last.filled+'/'+s.me.last.goal)
+ if(s.me.last)text('fleet-last',(s.me.last.rush?'Last rush':'Last standard')+' · '+s.me.last.filled+'/'+s.me.last.goal+(s.me.last.goal===s.me.last.filled?' · Paid +'+(s.me.last.rush?20:8)+' credits':' · Missed +'+(s.me.last.rush?10:5)+' debt'))
  $('fleet-history').hidden=!s.log.length
  for(let i=0;i<5;i++){const f=s.log[i];$('flight-history-'+i).hidden=!f;if(f)text('flight-history-'+i,'Flight '+f.fleet+' · '+f.shipped+' shipped')}
 }
@@ -179,7 +194,7 @@ function dialogContent(){
  const s=state
  $('jobs').hidden=dialog==='Workers';$('east').hidden=dialog!=='Mechanical Munchies'
  if(dialog==='Fleet'){fleetContent(s);return}
- $('sign').hidden=true; $('focus-production').hidden=true
+ $('rush').hidden=true; $('sign').hidden=true; $('focus-production').hidden=true
  let body=''
  if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
@@ -195,7 +210,12 @@ $('focus-production').onclick=()=>{
  if(f.build){const category=Object.keys(categories).find(c=>categories[c].includes(f.build));if(category){tabs(category);choose(f.build)}}
  else if(f.key&&terrain[f.key]){choose('inspect');view.home(f.key);inspect=f.key;update()}
 }
-$('sign').onclick=()=>{$('panel').close();submit({action:'pledge'})}
+function sign(kind,goal){
+ $('panel').close()
+ submit({action:'pledge',kind,goal,fleet:state.fleet,ahead:state.ahead})
+}
+$('sign').onclick=()=>sign('standard',state.offer)
+$('rush').onclick=()=>sign('rush',state.rush.goal)
 $('close').onclick=()=>$('panel').close()
 $('quick').onclick=()=>tabs('Process')
 $('east').onclick=()=>{view.home('10,-2');$('panel').close()}

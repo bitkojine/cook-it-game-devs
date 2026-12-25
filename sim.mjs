@@ -8,10 +8,15 @@ function receive(s,k,item){
  if(b.type==='port'){s.delivered++;allocate(s)}
  else if(b[field]<capacity(b.type))b[field]++
 }
+// Missed rush cargo stays on board. Release only its unfilled reservation.
+export function reserved(s,c){
+ const order=s.book.contracts[c.key]
+ return order.status==='missed'?order.delivered:c.goal
+}
 function allocate(s){
  let left=s.delivered
  for(const c of s.contracts){
-  const n=Math.min(left,c.goal),delta=n-s.book.contracts[c.key].delivered
+  const n=Math.min(left,reserved(s,c)),delta=n-s.book.contracts[c.key].delivered
   if(delta>0)fleet.deliver(s.book,c.id,c.key,c.key+'-'+n,delta)
   left-=n
  }
@@ -21,6 +26,15 @@ function incoming(s,k,item){
  s.belts.reduce((n,b)=>n+(b.path.at(-1)===k?b.items.filter(i=>i.item===item).length:0),0)
 }
 export function quota(s,id){return Math.max(3,Math.round((s.due-s.now)/15))+Math.min(3,s.book.operators[id]?.debt||0)}
+
+// Early loading windows repeat on the shared three-minute schedule.
+export function rushOffer(s,id){
+ const [lead,base]=s.fleet===1?[45,10]:[[60,14],[45,16],[30,18]][(s.fleet-2)%3]
+ const closes=s.due-135
+ if(s.now>=closes)return null
+ const extra=Math.min(3,s.book.operators[id]?.debt||0)
+ return {goal:base+extra,deadline:s.due-lead,closes,extra,advance:2,reward:20,penalty:8}
+}
 
 function structure(type){return {type,second:0,input:0,output:0,progress:0}}
 function worker(id,k){return {id,k,job:null}}
@@ -175,6 +189,7 @@ function launch(s){
   const l=s.book.operators[c.id],filled=s.book.contracts[c.key].delivered
   if(filled===c.goal)l.debt=Math.max(0,l.debt-c.extra)
   l.last={fleet:s.fleet,goal:c.goal,filled}
+  if(c.rush)l.last.rush=true
  }
  s.book.contracts={};s.book.accepted={}
  s.log.unshift({fleet:s.fleet,shipped});s.log.length=Math.min(5,s.log.length)
@@ -220,11 +235,17 @@ export function command(s,op,id){
  if(op.action==='pledge'){
   if(s.contracts.some(c=>c.id===id))return 'Already signed for this fleet'
   if(s.due-s.now<45)return 'Next flight opens shortly'
+  const rush=op.kind==='rush'
+  if(op.kind!==undefined&&!rush&&op.kind!=='standard')return 'Unknown contract'
+  const terms=rush?rushOffer(s,id):{goal:quota(s,id),deadline:s.due,extra:Math.min(3,s.book.operators[id]?.debt||0),advance:2,penalty:3,reward:8}
+  if(!terms||((rush||op.fleet!==undefined)&&op.fleet!==s.fleet)||
+    ((rush||op.goal!==undefined)&&op.goal!==terms.goal)||
+    ((rush||op.ahead!==undefined)&&op.ahead!==s.contracts.reduce((sum,c)=>sum+reserved(s,c),0)))return 'Manifest changed · review before signing'
   if(!s.book.operators[id])fleet.addOperator(s.book,id)
-  const goal=quota(s,id),key=s.fleet+'-'+s.contracts.length
-  fleet.issue(s.book,{id:key,amount:goal,deadline:s.due*1000,advance:2,penalty:3,reward:8})
+  const {goal,extra,deadline,advance,penalty,reward}=terms,key=s.fleet+'-'+s.contracts.length
+  fleet.issue(s.book,{id:key,amount:goal,deadline:deadline*1000,advance,penalty,reward})
   fleet.accept(s.book,id,key)
-  s.contracts.push({id,key,goal,extra:Math.min(3,s.book.operators[id].debt)});allocate(s);return
+  s.contracts.push({id,key,goal,extra,...(rush?{rush:true}:{})});allocate(s);return
  }
  const cells=op.cells
  const {error,bill,wire,remove,target,start}=checkPlan(s,op)

@@ -4,7 +4,7 @@ const chain=['farm','mill','oven','garden','grill','port']
 const ingredient={wheat:'wheat',flour:'flour',bun:'buns',tomato:'tomatoes',burger:'burgers'}
 export function contractProgress(s){
  const total=s.pledge||s.offer
- const loaded=Math.min(total,Math.max(0,s.delivered-s.ahead))
+ const loaded=s.signed?.filled??Math.min(total,Math.max(0,s.delivered-s.ahead))
  return {total,loaded,remaining:total-loaded,signed:!!s.pledge,earlier:Math.max(0,s.ahead-s.delivered),canSign:s.due-s.now>=45}
 }
 // A snapshot of actual queue and buffer states, not a probability or simulated arrival promise.

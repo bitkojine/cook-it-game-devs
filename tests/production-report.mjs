@@ -29,3 +29,7 @@ test('fully starved grill is reported as waiting not forecast',()=>{
  assert.match(productionReport(s).focus.title,/waiting for buns/)
  assert.equal(productionReport(s).rows.find(x=>x.type==='grill').active,0)
 })
+test('expired rush progress uses the actual allocation despite later cargo',()=>{
+ const s={...state(),pledge:10,delivered:18,signed:{filled:9,status:'missed'}}
+ assert.equal(contractProgress(s).loaded,9)
+})

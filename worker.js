@@ -1,5 +1,5 @@
 import {serveTerrain} from './mars/terrain-delivery.mjs'
-import {create,command,advance,quota} from './sim.mjs'
+import {create,command,advance,quota,reserved,rushOffer} from './sim.mjs'
 const key='mm:green-mars:district-1'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
@@ -36,8 +36,10 @@ export default {async fetch(req,env){
   if(catching)return json({catching:true},202)
   const {book,contracts,...world}=s
   const mine=contracts.find(c=>c.id===id)
-  const ahead=contracts.slice(0,mine?contracts.indexOf(mine):contracts.length).reduce((n,c)=>n+c.goal,0)
-  return json({...world,serverTime:now,error,offer:quota(s,id),me:book.operators[id]||{debt:0,credit:10},pledge:mine?.goal||0,ahead})
+  const ahead=contracts.slice(0,mine?contracts.indexOf(mine):contracts.length).reduce((n,c)=>n+reserved(s,c),0)
+  const order=mine&&book.contracts[mine.key]
+  const signed=order&&{rush:!!mine.rush,deadline:order.deadline/1000,status:order.status,filled:order.delivered,extra:mine.extra,reward:order.reward,miss:order.advance+order.penalty}
+  return json({...world,serverTime:now,error,signed,rush:mine?null:rushOffer(s,id),offer:quota(s,id),me:book.operators[id]||{debt:0,credit:10},pledge:mine?.goal||0,ahead})
  }
  return json({},503)
 }}
