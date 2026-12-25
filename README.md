@@ -1,6 +1,6 @@
 # Mechanical Munchies
 
-[Play Mechanical Munchies](https://munch.robertasrudys.com/) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Play Mechanical Munchies](https://munch.robertasrudys.com/) · [Public project board](https://github.com/users/bitkojine/projects/5/views/1) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 Build a burger factory in a shared district on green Mars. Robots haul ingredients, construct machines and dismantle them. Everyone shares the same production line. Anyone can change it. Digital robot faces reflect seven activity-driven emotions without affecting gameplay.
 
