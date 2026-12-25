@@ -33,3 +33,4 @@ jobs:
           curl -fsS http://127.0.0.1:8787/ >/dev/null
           npm run test:entry
           npm run test:smoke
+          npm run test:harvest

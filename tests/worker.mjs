@@ -77,3 +77,29 @@ test('one GET advances six hours after disconnect and a newer revision wins',asy
   }
  }finally{Date.now=real;db.close()}
 })
+
+test('first-harvest progress is private and reflects only accepted cargo on your own route',async()=>{
+ const {create,command,advance}=await import('../sim.mjs')
+ const {suggestFirstGrill,suggestFirstRoute}=await import('../first-harvest.mjs')
+ const db=new DatabaseSync(':memory:')
+ db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
+ const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}}
+ const a=crypto.randomUUID(),b=crypto.randomUUID(),now=Date.now(),real=Date.now
+ const s=create(now-20000),k=suggestFirstGrill(s)
+ command(s,{action:'build',type:'grill',cells:[k]},'setup')
+ advance(s,now)
+ const route=suggestFirstRoute(s);assert(route)
+ db.prepare("INSERT INTO rooms VALUES ('mm:green-mars:district-1',0,?)").run(JSON.stringify(s))
+ let clock=now;Date.now=()=>clock
+ const send=async(id,op)=> (await worker.fetch(new Request('https://example.org/world',{method:op?'POST':'GET',headers:{'X-Player':id,'Content-Type':'application/json'},body:op&&JSON.stringify(op)}),{DB})).json()
+ try{
+  const placed=await send(a,{action:'build',type:'belt',cells:route.cells,firstHarvest:true})
+  assert.equal(placed.firstHarvest.status,'queued')
+  assert.equal((await send(b)).firstHarvest,null)
+  for(const name of ['harvest','harvestActive'])assert(!Object.hasOwn(placed,name))
+  clock+=60000
+  const delivered=await send(a);assert.equal(delivered.firstHarvest.status,'delivered')
+  assert.equal(delivered.firstHarvest.item,route.item)
+  assert.equal((await send(b)).firstHarvest,null)
+ }finally{Date.now=real;db.close()}
+})

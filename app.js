@@ -5,6 +5,7 @@ import {makeView} from './view.js'
 import {MovementInput} from './movement-input.js'
 import {MapPointers} from './map-pointers.js'
 import {checkPlan} from './construction.mjs'
+import {suggestFirstRoute,suggestFirstGrill} from './first-harvest.mjs'
 import {contractProgress,productionReport,stageLabel} from './production-report.mjs'
 import {emotion,faces} from './emotions.js'
 import {terrain,types,duration,capacity} from './world.mjs'
@@ -49,8 +50,8 @@ for(const name of Object.keys(categories)){
  const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+'<span>'+name+'</span>';b.onclick=()=>tabs(name);$('tabs').append(b)
 }
 
-let operator,session=0,landingTimer,resuming=false
-try{operator=localStorage.getItem('mm.operator')}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
+let operator,session=0,landingTimer,resuming=false,harvestGuide=false
+try{operator=localStorage.getItem('mm.operator');harvestGuide=localStorage.getItem('mm.firstHarvest')==='active'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
 let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
@@ -67,7 +68,7 @@ play.onclick=async()=>{
  if(!mainMenu||entering||!renderReady)return
  resuming=!!operator
  if(!operator){
-  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator',id);operator=id}
+  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator',id);localStorage.setItem('mm.firstHarvest','active');operator=id;harvestGuide=true}
   catch{fatal('STORAGE','Allow site storage and reload to keep your operator.');return}
  }
  entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…')
@@ -114,7 +115,7 @@ async function sync(op){
    choose('inspect')
    if(op.action==='pledge')notify('Manifest signed')
    else{
-    inspect=op.cells[0]
+    inspect=harvestGuide&&(op.type==='grill'||op.type==='belt')?null:op.cells[0]
     const count=op.cells.length,label=types[op.type]?.label||'Site'
     notify(op.action==='remove'?'Salvage queued · bots will recover alloy':op.type==='belt'?'Conveyor queued · bots will connect the route':count>1?count+' road tiles queued · bots will build them':label+' queued · bots will build it')
    }
@@ -138,11 +139,44 @@ function action(label,desc,btn,disabled=false){
  $('actions').hidden=!label
  $('controls').hidden=mode==='inspect'&&!inspect
  $('quick').hidden=btn!=='Build grill'
+ $('quick').disabled=false;$('skip-harvest').hidden=true
  if(btn==='Build grill')text('quick',btn)
  $('ok').hidden=!btn
  if(btn){text('ok',btn);$('ok').disabled=disabled}
 }
 function name(k){return types[state.structures[k]?.type]?.label||(occupied(k)?'Conveyor':'Site')}
+let harvestState,harvestPlan
+function getHarvestPlan(s){
+ if(harvestState!==s){
+  harvestState=s
+  const p=s.firstHarvest,status=p?.status
+  if(status==='delivered')harvestPlan={title:'First delivery!',detail:'Your conveyor delivered '+(p.item==='bun'?'a bun':p.item==='tomato'?'a tomato':p.item==='burger'?'a burger':p.item)+' to a working machine. Ready for fleet orders.',button:'Fleet orders',kind:'fleet'}
+  else if(status==='queued'||status==='connected')harvestPlan={title:status==='queued'?'Crew building your route':'Your conveyor is running',detail:status==='queued'?'Watch a robot connect the tiles you selected.':'Watch for the first cargo to reach its destination.',button:'Follow',kind:'follow',cells:p.path}
+  else{
+   const missing=!Object.values(s.structures).some(b=>b.type==='grill'&&!b.removing)
+   const queued=s.plans.find(p=>p.type==='grill'&&!p.remove)
+   const grill=missing&&!queued&&suggestFirstGrill(s)
+   const route=!missing&&suggestFirstRoute(s)
+   if(grill)harvestPlan={title:'Your first harvest',detail:'Buns and tomatoes need a grill. Preview a useful plot, then place it.',button:'Plan grill',kind:'grill',cells:[grill]}
+   else if(queued&&missing)harvestPlan={title:'The grill is being built',detail:'When the crew finishes, connect ingredients to it.',button:'Follow',kind:'follow',cells:[queued.k]}
+   else if(route)harvestPlan={title:status==='lost'?'Build a new route':'Your first conveyor',detail:name(route.cells[0])+' → '+name(route.cells.at(-1))+'. Preview the route, then place it to deliver real cargo.',button:'Plan route',kind:'belt',cells:route.cells}
+   else harvestPlan={title:'Your first delivery',detail:missing?'Build a grill to join the food chain.':'Find a free output and an input that needs supplies. Check Fleet for the current bottleneck.',button:missing?'Build grill':'Fleet',kind:missing?'manualGrill':'inspectFleet'}
+  }
+ }
+ return harvestPlan
+}
+function showHarvest(s){
+ const p=getHarvestPlan(s)
+ action(p.title,p.detail)
+ $('skip-harvest').hidden=false
+ $('quick').hidden=false;text('quick',p.button)
+ $('quick').disabled=!online&&['grill','belt','manualGrill'].includes(p.kind)
+}
+function endHarvest(){
+ harvestGuide=false
+ try{localStorage.setItem('mm.firstHarvest','done')}catch{notify('Unable to save guide preference on this device.')}
+ update()
+}
 function update(){
  if(!state)return
  const s=state
@@ -175,7 +209,8 @@ function update(){
    action(spec.label+' · '+inspect,detail,'Salvage')
   }else if(occupied(inspect))action("Conveyor","Carries cargo every two seconds per tile.","Salvage")
   else action((v.rich?'Rich soil':'Grassland')+' · '+inspect,v.h+' m elevation · '+(v.rich?'Fast harvest':'Standard harvest'))
- }else if(!Object.values(s.structures).some(b=>b.type==='grill')&&!s.plans.some(p=>p.type==='grill'))action('First order','Combine buns and tomatoes.','Build grill')
+ }else if(harvestGuide)showHarvest(s)
+ else if(!Object.values(s.structures).some(b=>b.type==='grill')&&!s.plans.some(p=>p.type==='grill'))action('First order','Combine buns and tomatoes.','Build grill')
  else if(s.plans.length)action('Crew working · '+s.plans.length+' queued','Tap a site to check progress.')
  else action('','')
  if($('panel').open)dialogContent()
@@ -243,7 +278,20 @@ function sign(kind,goal){
 $('sign').onclick=()=>sign('standard',state.offer)
 $('rush').onclick=()=>sign('rush',state.rush.goal)
 $('close').onclick=()=>$('panel').close()
-$('quick').onclick=()=>tabs('Process')
+$('quick').onclick=()=>{
+ if(!harvestGuide){tabs('Process');return}
+ if(!state||mode!=='inspect'||inspect)return
+ const p=getHarvestPlan(state)
+ if(p.kind==='fleet'){endHarvest();open('Fleet');return}
+ if(p.kind==='inspectFleet'){open('Fleet');return}
+ if(p.kind==='manualGrill'){tabs('Process');return}
+ if(p.kind==='follow'){view.home(p.cells[Math.floor(p.cells.length/2)]);return}
+ const error=checkPlan(state,{action:'build',type:p.kind,cells:p.cells}).error
+ if(error){notify(error);return}
+ tabs(p.kind==='belt'?'Route':'Process');choose(p.kind)
+ marks=[...p.cells];view.home(marks[Math.floor(marks.length/2)]);update()
+}
+$('skip-harvest').onclick=endHarvest
 $('east').onclick=()=>{view.home('10,-2');$('panel').close()}
 $('center').onclick=()=>view.home()
 $('planet').onclick=()=>{choose('inspect');view.showPlanet()}
@@ -265,7 +313,7 @@ function refreshGeography(){
 }
 $('cancel').onclick=()=>choose('inspect')
 $('ok').onclick=()=>{
- if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice()};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
+ if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice(),...(mode==='belt'&&harvestGuide?{firstHarvest:true}:{})};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
  else if(inspect){const k=inspect;choose('remove');marks=[k];update()}
 
  else open($('ok').textContent==='Fleet'?'Fleet':'Workers')
