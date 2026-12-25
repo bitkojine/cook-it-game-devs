@@ -47,6 +47,35 @@ export function suggestFirstGrill(s){
  return best?.k||null
 }
 
+// Grief is allowed: guide newcomers from actual surviving infrastructure, not
+// an assumed starter layout. A cleared district can be rebuilt by its crew.
+const recoveryChain=['farm','mill','oven','garden','grill','port']
+export function suggestRecoveryStage(s){
+ const missing=recoveryChain.find(type=>!Object.values(s.structures).some(b=>b.type===type&&!b.removing))
+ if(!missing)return null
+ const queued=s.plans.find(p=>p.type===missing&&!p.remove&&!p.path)
+ if(queued)return {type:missing,queued:queued.k}
+ if(missing==='grill'){
+  const k=suggestFirstGrill(s)
+  if(k)return {type:missing,cell:k}
+ }
+ const spec=types[missing],sources=Object.entries(s.structures).filter(([,b])=>!b.removing)
+ const adjacent=sources.filter(([,b])=>{
+  const other=types[b.type]
+  return (other.output&&(other.output===spec.input||other.output===spec.second))||
+   (spec.output&&(spec.output===other.input||spec.output===other.second))
+ })
+ const anchors=(adjacent.length?adjacent.map(([k])=>terrain[k]):sources.length?sources.map(([k])=>terrain[k]):[terrain['0,0']])
+ const distance=(a,b)=>{const q=a.q-b.q,r=a.r-b.r;return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))}
+ let best
+ for(const [k,t] of Object.entries(terrain)){
+  if(checkPlan(s,{action:'build',type:missing,cells:[k]}).error)continue
+  const score=Math.min(...anchors.map(a=>distance(t,a)))+.1*distance(t,terrain['0,0'])-(missing==='farm'&&t.rich ? 0.25 : 0)
+  if(!best||score<best.score)best={k,score}
+ }
+ return {type:missing,cell:best?.k??null}
+}
+
 // Private, server-authoritative progress. Existing rooms need no migration;
 // metadata is created only for an accepted, opted-in first-harvest command.
 export function rememberFirstRoute(s,id,path){
