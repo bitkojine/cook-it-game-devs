@@ -16,6 +16,7 @@ nav,.row{display:flex;align-items:center;gap:8px}
 .grow{flex:1;min-width:0}small{display:block;color:var(--muted);font:600 11px/1.2 system-ui}
 .game-icon{object-fit:contain;display:block;width:44px;height:44px;max-width:100%;flex-shrink:0;pointer-events:none}
 #flight{width:100%;display:grid;grid-template-columns:1fr auto;gap:3px 12px;text-align:left;padding:9px 12px}
+#flight.unsigned{display:flex;align-items:center;justify-content:space-between}#flight.unsigned:after{content:"›";font-size:22px;line-height:1;color:var(--muted)}
 #flight .eyebrow{font-size:10px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 #fleetname{font-size:15px;line-height:1.15;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clock{font-size:20px;line-height:1;font-weight:750;font-variant-numeric:tabular-nums;align-self:center;grid-column:2;grid-row:1/3}
@@ -30,6 +31,7 @@ nav,.row{display:flex;align-items:center;gap:8px}
 .resource b{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums}
 .resource small{font-size:10px;line-height:1;white-space:nowrap}
 #maptools{position:absolute;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 129px);display:grid;gap:7px;z-index:3}
+main:has(#flight.unsigned) #maptools{top:calc(max(12px,env(safe-area-inset-top)) + 102px)}
 #maptools button{padding:0 12px;font-size:12px;font-weight:650}
 #flag{z-index:2;position:absolute;top:48%;left:50%;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;background:var(--ink);color:var(--paper);padding:5px 10px;border-radius:7px;font:700 12px system-ui;box-shadow:0 2px 6px #0003}
 #flag:after{content:'';position:absolute;bottom:-6px;left:calc(50% - 6px);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
@@ -53,6 +55,7 @@ nav,.row{display:flex;align-items:center;gap:8px}
 #ok:disabled{background:#65786d;color:#eef2eb}
 #toast{position:absolute;top:39%;left:50%;transform:translateX(-50%);padding:9px 13px;width:max-content;max-width:85%;color:white;background:#193544ed;border-radius:9px;text-align:center;pointer-events:none;z-index:4}
 dialog{width:min(92%,390px);max-height:82dvh;padding:20px;color:var(--ink);font-weight:500;line-height:1.48;border-radius:12px}
+.guide-intro{font-size:14px;color:var(--muted);margin:0 0 8px}.guide-topic{border-bottom:1px solid var(--line);padding:10px 0}.guide-topic summary{cursor:pointer;font-size:14px;font-weight:700;line-height:1.6}.guide-topic p{font-size:13px;margin:6px 0 2px;color:var(--muted)}#start-harvest{margin-bottom:6px}
 dialog::backdrop{background:#142c3db3}dialog button{width:100%;margin-top:8px}
 .fleet-summary{display:grid;grid-template-columns:1fr;gap:2px;background:#dcebdd;padding:12px;border-radius:10px;color:#24563f}
 .fleet-summary strong{font-size:28px;line-height:1.05;font-variant-numeric:tabular-nums}.fleet-summary span{font-weight:750}.fleet-info{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;gap:6px}
@@ -101,7 +104,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 <main class="main-menu planet-view">
 <canvas id="map" aria-label="Mars factory. Drag to pan, pinch to zoom from factory to planet, twist two fingers to rotate. Tap a machine to inspect."></canvas>
 <header>
-<button id="flight" class="card"><span class="eyebrow" id="contract-kind">Available contract</span><span id="fleetname">Connecting</span><span id="clock">–:–</span><span class="progress"><span class="track"><span id="fill" style="display:block;width:0%"></span></span><span id="count"></span></span></button>
+<button id="flight" class="card unsigned"><span class="eyebrow" id="contract-kind" hidden>Available contract</span><span id="fleetname">Connecting</span><span id="clock" hidden>–:–</span><span class="progress" id="flight-progress" hidden><span class="track"><span id="fill" style="display:block;width:0%"></span></span><span id="count"></span></span></button>
 <nav id="resources" class="card" aria-label="Resources">
 <div class="resource"><span data-icon="wheat"></span><div><small>Wheat</small><b id="wheat">0</b></div></div>
 <div class="resource"><span data-icon="tomato"></span><div><small>Tomatoes</small><b id="tomato">0</b></div></div>
@@ -111,7 +114,7 @@ h2{font-size:22px;margin:0 0 8px;letter-spacing:-.4px}b{font-weight:750}
 <nav id="maptools" aria-label="Map controls"><button id="explore" class="card" aria-label="Explore Mars in first person">Explore</button><button id="planet" class="card" aria-label="View whole planet">Planet</button><button id="center" class="card" aria-label="Center map and reset rotation">Center</button><button id="menu" class="card" aria-label="Field guide">Guide</button><button id="return-menu" class="card" aria-label="Return to main menu">Menu</button></nav>
 <section id="start-menu" aria-label="Main menu"><div class="brand"><h1>Mechanical<br>Munchies</h1><div class="kicker">The Last Harvest</div></div><div class="menu-bottom"><p id="menu-status" role="status">Loading…</p><button id="play" disabled>Loading…</button></div></section><div id="planet-labels" aria-hidden="true"></div><div id="planet-info"><strong>Mars · real topography</strong><span id="planet-coordinate"></span><br><span><span id="terrain-resolution">NASA MOLA · ~15 km grid</span> · fictional terraform</span><br><select id="planet-place" aria-label="Find a real Martian landmark"><option value="">Explore a landmark…</option></select><div id="scale-line"></div><span id="scale-label"></span> · <span>Gold marker: factory</span><br><a href="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html" target="_blank" rel="noopener noreferrer">Elevation data source</a></div><div id="flag" hidden></div><div id="toast" role="status" hidden></div>
 <footer>
-<section id="actions" class="row card dark"><div class="grow"><small id="mode"></small><div id="detail">Connecting to the local planet…</div></div><button id="quick" hidden></button><button id="skip-harvest" hidden>Skip</button></section>
+<section id="actions" class="row card dark"><div class="grow"><small id="mode"></small><div id="detail">Connecting to the local planet…</div></div><button id="quick" hidden></button><button id="skip-harvest" hidden>Hide</button></section>
 <section class="card" id="bar"><nav id="tabs" aria-label="Build categories"></nav><nav id="slots" aria-label="Build options" hidden></nav></section>
 <div class="row" id="controls" hidden><button class="card" id="cancel">Cancel</button><button class="card" id="ok">Place</button></div>
 </footer>
