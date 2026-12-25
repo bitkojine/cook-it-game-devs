@@ -3,8 +3,8 @@ import {planetCamera,maxMetresPerPixel,minMetresPerPixel,dot} from './planet-cam
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const unit=v=>v.map(n=>n/Math.hypot(...v))
 const smooth=t=>t*t*(3-2*t)
-export const DESCENT_MS=2400
-export const LOCAL_APPROACH_MS=400
+export const DESCENT_MS=800
+export const LOCAL_APPROACH_MS=200
 export function descentCamera(start,home,w,h,elapsed){
  const target=unit(home),from=start.up
  const c=clamp(dot(from,target),-1,1),theta=Math.acos(c)

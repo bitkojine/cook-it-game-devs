@@ -14,7 +14,7 @@ createServer(async(req,res)=>{
  try{
   const request=new Request('http://localhost:8787'+req.url,{headers:req.headers,method:req.method,
    ...(req.method==='POST'?{body:req,duplex:'half'}:{})})
-  const response=await worker.fetch(request,{DB,TERRAIN})
+  const response=await worker.fetch(request,{DB,TERRAIN},{waitUntil:task=>task.catch(console.error)})
   res.writeHead(response.status,Object.fromEntries(response.headers))
   res.end(Buffer.from(await response.arrayBuffer()))
  }catch(err){console.error(err);res.writeHead(500).end()}

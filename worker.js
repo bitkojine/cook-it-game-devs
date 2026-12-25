@@ -3,7 +3,18 @@ import {create,command,advance,quota,reserved,rushOffer} from './sim.mjs'
 const key='mm:green-mars:district-1'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
-export default {async fetch(req,env){
+// Continue from a committed checkpoint even if the initiating browser leaves.
+// Stop on contention: another request advanced the revision or edited the world.
+// Bound background work independently of elapsed offline time.
+async function continueReplay(sql,s,rev,target,budget){
+ for(let i=0;i<24&&s.now<Math.floor(target/1000);i++){
+  await new Promise(resolve=>setTimeout(resolve,0))
+  advance(s,target,budget)
+  const result=await sql('UPDATE rooms SET data=?,rev=rev+1 WHERE id=? AND rev=?',JSON.stringify(s),key,rev++).run()
+  if(!result.meta.changes)return
+ }
+}
+export default {async fetch(req,env,ctx){
  const url=new URL(req.url)
  if(url.pathname.startsWith('/terrain/'))return serveTerrain(req,env.TERRAIN)
  if(url.pathname==='/app.js')return new Response(sceneSource,{headers:{...headers,'Content-Type':'text/javascript;charset=utf-8'}})
@@ -24,7 +35,11 @@ export default {async fetch(req,env){
   const row=await sql('SELECT rev,data FROM rooms WHERE id=?',key).first()
   const now=Date.now(),s=row?JSON.parse(row.data):create(now)
   const start=s.now
-  advance(s,Math.min(now,(start+600)*1000))
+  // Preserve the existing work cap for large districts. A starter line
+  // can process an hour per request. Fixed points cost no extra ticks.
+  const size=Object.keys(s.structures).length+s.belts.length+s.workers.length
+  const budget=Math.max(600,Math.min(3600,Math.floor(57600/size)))
+  advance(s,now,budget)
   const catching=s.now<Math.floor(now/1000)
   const error=!catching&&op?command(s,op,id):null
   if(!row||start!==s.now||(op&&!error)){
@@ -33,7 +48,10 @@ export default {async fetch(req,env){
     await sql('INSERT OR IGNORE INTO rooms (id,rev,data) VALUES (?,0,?)',key,data).run()
    if(!result.meta.changes)continue
   }
-  if(catching)return json({catching:true},202)
+  if(catching){
+   if(ctx?.waitUntil)ctx.waitUntil(continueReplay(sql,s,row.rev+1,now,budget))
+   return json({catching:true,remaining:Math.floor(now/1000)-s.now,background:!!ctx?.waitUntil},202)
+  }
   const {book,contracts,...world}=s
   const mine=contracts.find(c=>c.id===id)
   const ahead=contracts.slice(0,mine?contracts.indexOf(mine):contracts.length).reduce((n,c)=>n+reserved(s,c),0)

@@ -99,3 +99,18 @@ test('rush reward pays once at fill and ignores client supplied prices and dates
  assert.equal(s.book.operators.a.credit,32)
  assert.equal(s.book.operators.a.debt,0)
 })
+
+test('bounded catch-up matches every tick including stale cargo and empty flights',()=>{
+ for(const active of [false,true]){
+  const s=create(0)
+  if(active)build(s,'grill','0,1')
+  sign(s,'a')
+  s.delivered=1
+  const reference=structuredClone(s),end=7609
+  for(let t=1;t<=end;t++)advance(reference,t*1000)
+  advance(s,end*1000,600)
+  assert.equal(s.now,active?600:end)
+  while(s.now<end)advance(s,end*1000,600)
+  assert.deepEqual(s,reference)
+ }
+})

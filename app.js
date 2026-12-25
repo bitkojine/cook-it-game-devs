@@ -1,3 +1,4 @@
+import {connect} from './entry.mjs'
 import {landmarks} from './mars/landmarks.mjs'
 import {icons} from './icons.generated.mjs'
 import {makeView} from './view.js'
@@ -48,37 +49,59 @@ for(const name of Object.keys(categories)){
  const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+'<span>'+name+'</span>';b.onclick=()=>tabs(name);$('tabs').append(b)
 }
 
-let operator=localStorage.getItem('mm.operator')
+let operator,session=0,landingTimer,resuming=false
+try{operator=localStorage.getItem('mm.operator')}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
 let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
- mainMenu=true;entering=false;descending=false;view.menuPlanet()
+ session++;mainMenu=true;entering=false;descending=false;view.menuPlanet()
  main.classList.add('main-menu');main.classList.remove('landing')
  text('play',renderReady?(operator?'Resume':'Play'):'Loading…');play.disabled=!renderReady
  $('menu-status').hidden=renderReady; text('menu-status',renderReady?'':'Loading…')
 }
 opening()
-play.onclick=()=>{
- if(!mainMenu||entering)return
- if(!operator){operator=crypto.randomUUID();localStorage.setItem('mm.operator',operator)}
- entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…');$('menu-status').hidden=false;text('menu-status','Connecting…')
- sync()
+play.onclick=async()=>{
+ if(!mainMenu||entering||!renderReady)return
+ resuming=!!operator
+ if(!operator){
+  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator',id);operator=id}
+  catch{fatal('STORAGE','Allow site storage and reload to keep your operator.');return}
+ }
+ entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…')
+ $('menu-status').hidden=false;text('menu-status','Connecting to the shared factory…')
+ try{
+  state=await connect(operator,left=>{
+   text('play','Catching up…')
+   text('menu-status','Replaying production · '+Math.ceil(left/60)+' min of factory time left')
+  })
+  stamp=performance.now();online=true;lastFleet=state.fleet;lastStatus=state.signed?.status
+  text('play','Landing…');$('menu-status').hidden=true
+  landingTimer=setTimeout(()=>fatal('LANDING_TIMEOUT','Factory view did not render. Reload to reconnect.'),10000)
+ }catch(e){
+  entering=false;play.disabled=false;text('play','Retry')
+  const why=e instanceof TypeError?'Connection interrupted. Check your network and retry.':e instanceof SyntaxError?'Invalid server response. Reload the game.':e.message
+  text('menu-status',why);console.warn('Factory connection:',why)
+ }
 }
 $('return-menu').onclick=()=>{choose('inspect');opening()}
 function startLanding(ms){
  mainMenu=false;entering=false;descending=true
  main.classList.remove('main-menu');main.classList.add('landing')
- view.beginDescent(ms,matchMedia('(prefers-reduced-motion: reduce)').matches)
+ view.beginDescent(ms,resuming||matchMedia('(prefers-reduced-motion: reduce)').matches)
 }
 async function sync(op){
- if(waiting||!operator||mainMenu&&!entering)return
+ if(waiting||!operator||mainMenu||descending)return
+ const current=session
  waiting=true
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000)
  try{
   const res=await fetch('/world',{method:op?'POST':'GET',headers:{'Content-Type':'application/json','X-Player':operator},body:op?JSON.stringify(op):undefined,cache:'no-store',signal:controller.signal})
-  if(res.status===202){if(mainMenu)text('menu-status','Catching up on factory production…');else notify('Catching up on production…');return}
+  if(current!==session)return
+  if(res.status===202){online=false;notify(op?'Catching up · order not sent. Retry when online.':'Catching up on production…');return}
   if(!res.ok)throw Error('HTTP '+res.status)
-  state=await res.json();stamp=performance.now();online=true
+  const next=await res.json()
+  if(current!==session)return
+  state=next;stamp=performance.now();online=true
   if(state.signed?.status==='fulfilled'&&lastStatus==='active'&&lastFleet===state.fleet)notify('Cargo sealed · +'+state.signed.reward+' credits')
   lastStatus=state.signed?.status
   if(lastFleet&&lastFleet!==state.fleet)notify('Fleet launched · '+state.log[0].shipped+' burgers shipped')
@@ -93,7 +116,7 @@ async function sync(op){
     notify(op.action==='remove'?'Salvage queued · bots will recover alloy':op.type==='belt'?'Conveyor queued · bots will connect the route':count>1?count+' road tiles queued · bots will build them':label+' queued · bots will build it')
    }
   }
- }catch(e){online=false;const why=e.name==='AbortError'?'Connection timed out':/^HTTP [0-9]{3}$/.test(e.message)?'World service '+e.message:'Connection interrupted'; console.warn('Mechanical Munchies world request: '+why);if(mainMenu)text('menu-status',why+'. Retrying…');else notify(why+' · reconnecting')}
+ }catch(e){if(current!==session)return;online=false;const why=e.name==='AbortError'?'Connection timed out':/^HTTP [0-9]{3}$/.test(e.message)?'World service '+e.message:'Connection interrupted'; console.warn('Mechanical Munchies world request: '+why);notify(why+' · reconnecting')}
  finally{clearTimeout(timeout);waiting=false;update()}
 }
 let queued
@@ -370,8 +393,9 @@ function frame(ms){
   }
   if(firstPerson)view.advance(walkInput.active(),dt,state)
   view.render(state,now(),firstPerson?[]:inspect?[inspect]:marks,firstPerson||mode==='inspect'?false:mode,ms/1000)
+  if(landingTimer){clearTimeout(landingTimer);landingTimer=null}
  }
  requestAnimationFrame(frame)
 }
-setInterval(()=>{if(!document.hidden&&(!mainMenu||entering))sync()},850);document.addEventListener('visibilitychange',()=>sync())
+setInterval(()=>{if(!document.hidden&&!mainMenu)sync()},850);document.addEventListener('visibilitychange',()=>sync())
 requestAnimationFrame(frame)

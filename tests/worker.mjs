@@ -36,12 +36,44 @@ test('published worker serves clients, shares builds, preserves old rooms and ad
   assert.equal(expired.signed.status,'missed')
   assert.equal(expired.me.debt,10)
   assert.equal((await (await send(a)).json()).me.debt,0)
-  now+=1205000
-  assert.equal((await send(b)).status,202)
-  assert.equal((await send(b)).status,202)
+  now+=7205000
+  for(const remaining of [3605,5]){
+   const progress=await send(b)
+   assert.equal(progress.status,202)
+   assert.equal((await progress.json()).remaining,remaining)
+  }
   const latest=await (await send(a)).json()
   assert.equal(latest.now,Math.floor(now/1000))
   assert.equal(latest.me.credit,20)
   assert.equal(db.prepare("SELECT data FROM rooms WHERE id='works:old'").get().data,'original')
+ }finally{Date.now=real;db.close()}
+})
+
+test('one GET advances six hours after disconnect and a newer revision wins',async()=>{
+ const {create,command,advance}=await import('../sim.mjs')
+ const now=Date.now(),start=now-21600000,real=Date.now
+ const state=create(start)
+ command(state,{action:'build',type:'grill',cells:['0,1']},'a')
+ command(state,{action:'pledge'},'a')
+ const key='mm:green-mars:district-1'
+ const db=new DatabaseSync(':memory:')
+ db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
+ const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}}
+ Date.now=()=>now
+ try{
+  const expected=structuredClone(state)
+  advance(expected,now)
+  for(const conflict of [false,true]){
+   db.prepare('INSERT OR REPLACE INTO rooms VALUES (?,0,?)').run(key,JSON.stringify(state))
+   let work
+   const r=await worker.fetch(new Request('https://example.org/world',{headers:{'X-Player':crypto.randomUUID()}}),{DB},{waitUntil:p=>work=p})
+   assert.equal(r.status,202)
+   assert.equal((await r.json()).remaining,18000)
+   if(conflict)db.prepare('UPDATE rooms SET rev=rev+1,data=? WHERE id=?').run('new revision',key)
+   await work
+   const row=db.prepare('SELECT * FROM rooms WHERE id=?').get(key)
+   if(conflict)assert.equal(row.data,'new revision')
+   else assert.deepEqual(JSON.parse(row.data),JSON.parse(JSON.stringify(expected)))
+  }
  }finally{Date.now=real;db.close()}
 })

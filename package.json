@@ -17,6 +17,7 @@
     "pretest:worker": "npm run prepare:mars",
     "predev": "npm run prepare:mars",
     "prestart": "npm run prepare:mars",
+    "test:entry": "node tests/entry.mjs",
     "test:smoke": "node tests/smoke.mjs"
   },
   "dependencies": {

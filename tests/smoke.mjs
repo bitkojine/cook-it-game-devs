@@ -1,3 +1,4 @@
+const smokeDeadline=setTimeout(()=>{console.error('WebGL smoke exceeded 240 seconds');process.exit(1)},240000);smokeDeadline.unref()
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {mkdir} from 'node:fs/promises'
@@ -9,7 +10,7 @@ assert.ok(url.protocol==='https:'||['127.0.0.1','localhost'].includes(url.hostna
 const engine=process.env.MUNCH_SMOKE_ENGINE||'chromium'
 const profiles=[{name:'portrait',viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true},{name:'desktop',viewport:{width:1100,height:850},deviceScaleFactor:1}];
 for(const profile of profiles.filter(p=>!process.env.MUNCH_SMOKE_PROFILE||p.name===process.env.MUNCH_SMOKE_PROFILE)){
-const browser=await (engine==='webkit'?webkit:chromium).launch({headless:true,...(url.protocol==='https:'&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(process.env.MUNCH_CHROMIUM_PATH?{executablePath:process.env.MUNCH_CHROMIUM_PATH}:{}),...(engine==='chromium'?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}: {})})
+const browser=await (engine==='webkit'?webkit:chromium).launch({headless:true,...(url.protocol==='https:'&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{}),...(process.env.MUNCH_CHROMIUM_PATH?{executablePath:process.env.MUNCH_CHROMIUM_PATH}:{}),...(engine==='chromium'?{args:['--use-gl=angle','--in-process-gpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}: {})})
 try {
  {
   const {name,...device}=profile; const context=await browser.newContext({...device, reducedMotion:name==='portrait'?'no-preference':'reduce'})

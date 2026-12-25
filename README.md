@@ -63,7 +63,7 @@ The release checksum command checks the compiled Worker against this release can
 | dev.mjs, drizzle/ | Local SQLite adapter and database schema |
 | build.mjs | Bundle the browser and server into dist/server/index.js |
 
-For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `drizzle/0000_rooms.sql` once to an empty database. The shared district occupies a single revisioned row. Server requests replay elapsed time in batches of up to 600 seconds. Large worlds, heavy traffic and long catch-up times need further scaling work. Browser identities are anonymous bearer tokens. Keep them out of bug reports.
+For self-hosting, use the built Worker with a D1 database bound as `DB`. Apply `drizzle/0000_rooms.sql` once to an empty database. The shared district occupies a single revisioned row. Server requests replay 600–3600 ticks per checkpoint according to factory size. When available, Worker waitUntil advances up to 24 more checkpoints even after disconnect. An idle fixed point advances flight accounting directly. Large worlds, heavy traffic and long catch-up times need further scaling work. Browser identities are anonymous bearer tokens. Keep them out of bug reports.
 
 ## Release and licensing
 

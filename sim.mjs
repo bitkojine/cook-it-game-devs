@@ -227,9 +227,28 @@ function step(s){
  for(let i=0;i<Math.min(total,s.workers.length);i++)if(!s.workers[i].job)assign(s,s.workers[i],assignments??=assignmentIndex(s))
 
 }
-export function advance(s,now){
+// A whole unchanged tick without pending work proves a fixed point. Only
+// clocks and flight accounting can then change until the next command.
+function stationary(s){
+ if(s.plans.length||s.contracts.length||s.book.events.length||
+    s.workers.some(w=>w.job)||s.belts.some(b=>b.items.length))return null
+ return JSON.stringify([s.structures,s.workers,s.delivered])
+}
+export function advance(s,now,budget=Infinity){
  const end=Math.floor(now/1000)
- while(s.now<end)step(s)
+ for(let i=0;s.now<end&&i<budget;i++){
+  const before=end-s.now>60&&i%60===0?stationary(s):null
+  step(s)
+  if(before===null||before!==stationary(s))continue
+  if(s.due<=end)launch(s) // settle any cargo already on board
+  // Only the five latest empty flights are retained.
+  const skip=Math.max(0,Math.floor((end-s.due)/180)+1-5)
+  s.fleet+=skip;s.due+=180*skip
+  while(s.due<=end)launch(s)
+  s.now=end
+  fleet.advance(s.book,end*1000)
+ }
+
 }
 export function command(s,op,id){
  if(op.action==='pledge'){
