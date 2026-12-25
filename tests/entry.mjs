@@ -86,6 +86,31 @@ try{
     await p.locator('#return-menu').click()
    }else await enter('Play')
    await enter('Resume')
+   // Take the ordinary Play/Resume timings first, then exercise the
+   // background lifecycle separately in the same returning player's page.
+   await p.addInitScript(()=>{
+   // Reproduce Safari's background-tab startup: hidden documents receive no
+   // rendering frames. The test holds that state through the 30s deadline.
+   let hidden=true
+   Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden})
+   Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>hidden?'hidden':'visible'})
+   const frame=window.requestAnimationFrame.bind(window),cancelFrame=window.cancelAnimationFrame.bind(window)
+   let next=-1
+   const pending=new Map()
+   window.requestAnimationFrame=cb=>{if(!hidden)return frame(cb);const id=next--;pending.set(id,cb);return id}
+   window.cancelAnimationFrame=id=>{if(id<0)pending.delete(id);else cancelFrame(id)}
+   window.revealStartup=()=>{hidden=false;document.dispatchEvent(new Event('visibilitychange'));for(const cb of pending.values())frame(cb);pending.clear()}
+   })
+   await p.reload({waitUntil:'domcontentloaded',timeout:35000})
+   await new Promise(resolve=>setTimeout(resolve,31000))
+   assert(await p.locator('#game-fatal').isHidden(),'Hidden startup spent foreground deadline')
+   assert(await p.locator('#play').isDisabled(),'Play enabled before first frame')
+   const revealedAt=Date.now()
+   await p.evaluate(()=>window.revealStartup())
+   await p.locator('#play:enabled').waitFor({timeout:32000})
+   assert(await p.locator('#game-fatal').isHidden())
+   console.log(name,'menu after 31s hidden startup',Date.now()-revealedAt,'ms')
+   await enter('Resume')
    assert.deepEqual(errors,[])
   }catch(e){console.error(name,statuses,errors,await p.locator('#menu-status,#fatal-detail').allTextContents().catch(()=>[]));throw e}
   finally{await p.close()}
