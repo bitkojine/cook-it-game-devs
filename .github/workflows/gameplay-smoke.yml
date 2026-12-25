@@ -34,3 +34,18 @@ jobs:
           npm run test:entry
           npm run test:smoke
           npm run test:harvest
+      - name: Recover from a complete factory wipe
+        if: matrix.profile == 'portrait'
+        env:
+          MUNCH_SMOKE_URL: http://127.0.0.1:8788
+        run: |
+          npm run dev -- --port 8788 > /tmp/munch-grief-dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8788/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8788/ >/dev/null
+          node tests/grief.mjs
+      - name: Report local server logs on failure
+        if: failure()
+        run: |
+          for f in /tmp/munch-dev.log /tmp/munch-grief-dev.log; do
+            if [ -f "$f" ]; then cat "$f"; fi
+          done

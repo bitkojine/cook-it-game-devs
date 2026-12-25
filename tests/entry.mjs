@@ -34,9 +34,13 @@ try{
      return f.apply(this,args)}
    }
   })
-  const errors=[],statuses=[]
+  const errors=[],statuses=[],network=[]
+  const worldEvent=(event,r,extra={})=>{if(new URL(r.url()).pathname==='/world')network.push({event,at:Date.now(),method:r.method(),...extra})}
+  p.on('request',r=>worldEvent('request',r))
+  p.on('requestfinished',r=>worldEvent('finished',r))
+  p.on('requestfailed',r=>worldEvent('failed',r,{reason:r.failure()?.errorText}))
   p.on('pageerror',e=>errors.push(e.message))
-  p.on('response',r=>{if(new URL(r.url()).pathname==='/world')statuses.push(r.status())})
+  p.on('response',r=>{if(new URL(r.url()).pathname==='/world'){statuses.push(r.status());worldEvent('response',r.request(),{status:r.status()})}})
   p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/world')errors.push('unexpected POST')})
   const play=p.locator('#play')
   async function enter(label){
@@ -78,7 +82,9 @@ try{
     let checkpoint=0
     await p.route(world,async r=>{
      await new Promise(resolve=>setTimeout(resolve,300))
-     await r.fulfill({status:202,json:{catching:true,remaining:++checkpoint===1?3601:1}})
+     worldEvent('mock fulfill',r.request(),{checkpoint:++checkpoint})
+     await r.fulfill({status:202,json:{catching:true,remaining:checkpoint===1?3601:1}})
+     worldEvent('mock fulfilled',r.request(),{checkpoint})
     },{times:2})
     await enter('Retry')
     assert.equal(checkpoint,2)
@@ -112,7 +118,7 @@ try{
    console.log(name,'menu after 31s hidden startup',Date.now()-revealedAt,'ms')
    await enter('Resume')
    assert.deepEqual(errors,[])
-  }catch(e){console.error(name,statuses,errors,await p.locator('#menu-status,#fatal-detail').allTextContents().catch(()=>[]));throw e}
+  }catch(e){console.error(name,statuses,errors,JSON.stringify(network.slice(-80)),await p.locator('#menu-status,#fatal-detail').allTextContents().catch(()=>[]));throw e}
   finally{await p.close()}
  }
 }finally{await browser.close();clearTimeout(limit)}
