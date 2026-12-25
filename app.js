@@ -52,7 +52,7 @@ for(const name of Object.keys(categories)){
 }
 
 let operator,session=0,landingTimer,resuming=false,harvestGuide=false
-try{operator=localStorage.getItem('mm.operator');harvestGuide=localStorage.getItem('mm.firstHarvest')==='active'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
+try{operator=localStorage.getItem('mm.operator');harvestGuide=localStorage.getItem('mm.harvestHints')==='on'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
 let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
@@ -69,7 +69,7 @@ play.onclick=async()=>{
  if(!mainMenu||entering||!renderReady)return
  resuming=!!operator
  if(!operator){
-  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator',id);localStorage.setItem('mm.firstHarvest','active');operator=id;harvestGuide=true}
+  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator',id);operator=id}
   catch{fatal('STORAGE','Allow site storage and reload to keep your operator.');return}
  }
  entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…')
@@ -139,9 +139,8 @@ function action(label,desc,btn,disabled=false){
  text('mode',label);text('detail',desc)
  $('actions').hidden=!label
  $('controls').hidden=mode==='inspect'&&!inspect
- $('quick').hidden=btn!=='Build grill'
+ $('quick').hidden=true
  $('quick').disabled=false;$('skip-harvest').hidden=true
- if(btn==='Build grill')text('quick',btn)
  $('ok').hidden=!btn
  if(btn){text('ok',btn);$('ok').disabled=disabled}
 }
@@ -173,11 +172,12 @@ function showHarvest(s){
  $('quick').hidden=false;text('quick',p.button)
  $('quick').disabled=!online&&Object.hasOwn(types,p.kind)
 }
-function endHarvest(){
- harvestGuide=false
- try{localStorage.setItem('mm.firstHarvest','done')}catch{notify('Unable to save guide preference on this device.')}
+function setHarvestGuide(active){
+ harvestGuide=active
+ try{localStorage.setItem('mm.harvestHints',active?'on':'off')}catch{notify('Unable to save guide preference on this device.')}
  update()
 }
+function endHarvest(){setHarvestGuide(false)}
 function update(){
  if(!state)return
  const s=state
@@ -215,8 +215,6 @@ function update(){
   }else if(occupied(inspect))action("Conveyor","Carries cargo every two seconds per tile.","Salvage")
   else action((v.rich?'Rich soil':'Grassland')+' · '+inspect,v.h+' m elevation · '+(v.rich?'Fast harvest':'Standard harvest'))
  }else if(harvestGuide)showHarvest(s)
- else if(!Object.values(s.structures).some(b=>b.type==='grill')&&!s.plans.some(p=>p.type==='grill'))action('First order','Combine buns and tomatoes.','Build grill')
- else if(s.plans.length)action('Crew working · '+s.plans.length+' queued','Tap a site to check progress.')
  else action('','')
  if($('panel').open)dialogContent()
 }
@@ -256,19 +254,26 @@ function fleetContent(s){
  $('fleet-history').hidden=!s.log.length
  for(let i=0;i<5;i++){const f=s.log[i];$('flight-history-'+i).hidden=!f;if(f)text('flight-history-'+i,'Flight '+f.fleet+' · '+f.shipped+' shipped')}
 }
+const guideMarkup='<p class="guide-intro">Explore at your own pace. If you get stuck, pick a hint.</p><button id="start-harvest"></button><details class="guide-topic"><summary>Move around</summary><p>Drag to pan, pinch to zoom, twist two fingers to rotate. Center brings you back. Explore lets you walk among the bots: hold to walk and drag to look. On Mac, use V and WASD.</p></details><details class="guide-topic"><summary>Build something</summary><p>Choose a building, tap a plot, then place it. Tap a site to see what it needs. Drag a conveyor between compatible machines or draw roads to speed up bots.</p></details><details class="guide-topic"><summary>Food and orders</summary><p>Wheat becomes flour, then buns. Grills combine buns and tomatoes into burgers. A spaceport loads them for the fleet. Open Fleet to see and accept orders; missed signed deadlines can add debt.</p></details><details class="guide-topic"><summary>The shared world</summary><p>Every operator shares this valley; anyone can dismantle a building. Production catches up when players return. Planet opens the global view, with measured Martian terrain and fictional terraforming.</p></details>'
 function dialogContent(){
  const s=state
- $('jobs').hidden=dialog==='Workers';$('east').hidden=dialog!=='Mechanical Munchies'
+ $('jobs').hidden=dialog!=='Fleet';$('east').hidden=dialog!=='Field guide'
  if(dialog==='Fleet'){fleetContent(s);return}
  $('rush').hidden=true; $('sign').hidden=true; $('focus-production').hidden=true
  let body=''
  if(dialog==='Workers'){
   body=s.workers.map(w=>'<p><b>Bot '+w.id+' · '+faces[emotion(w,s,now())].label+'</b><br>'+(w.job?w.job.kind+' '+(w.job.item||'')+' → '+name(w.job.to)+' ('+w.job.to+')':'Available')+'</p>').join('')
- }else body='<b>Green Mars · '+s.stock+' alloy · '+s.workers.length+' bots</b><p>Mill wheat, bake buns and grill them with tomatoes. Bots deliver burgers to the rocket. Tap the objective to sign a contract. Drag a conveyor between compatible machines to free up bots.</p><p>Drag to pan, pinch out to see the whole planet, and twist two fingers to rotate. Planet opens the global view with real NASA MOLA elevation, named Martian landmarks and fictional terraformed oceans and vegetation. Measured terrain has a progressive resolution of about 15 km down to 460 m near the equator. Agricultural plots and the playable district are authored future Mars, not measured landcover. Center returns to the factory. Tap Explore to walk around Mars. On phones, hold the directional buttons and drag to look. On Mac, V toggles the view, WASD moves, and click or drag to look. Select a building, tap land, then confirm. Draw roads with one finger. Roads cut travel time in half. Tap any site to inspect or salvage it.</p><p>All operators share this shared valley. Anyone can dismantle any building. Debt follows this browser. The server replays elapsed time when players return.</p>'
+ }else body=guideMarkup
+
  if(dialogHTML!==body){$('copy').innerHTML=body;dialogHTML=body}
+ if(dialog==='Field guide')text('start-harvest',harvestGuide?'Hide first-delivery hints':'Show first-delivery hints')
 }
 function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
-$('flight').onclick=()=>open('Fleet');$('jobs').onclick=()=>open('Workers');$('menu').onclick=()=>open('Mechanical Munchies')
+$('flight').onclick=()=>open('Fleet');$('jobs').onclick=()=>open('Workers');$('menu').onclick=()=>open('Field guide')
+$('copy').addEventListener('click',e=>{
+ if(e.target.id!=='start-harvest')return
+ $('panel').close();choose('inspect');setHarvestGuide(!harvestGuide)
+})
 $('focus-production').onclick=()=>{
  if(!state)return
  const f=currentReport(state).focus
@@ -284,7 +289,7 @@ $('sign').onclick=()=>sign('standard',state.offer)
 $('rush').onclick=()=>sign('rush',state.rush.goal)
 $('close').onclick=()=>$('panel').close()
 $('quick').onclick=()=>{
- if(!harvestGuide){tabs('Process');return}
+ if(!harvestGuide)return
  if(!state||mode!=='inspect'||inspect)return
  const p=getHarvestPlan(state)
  if(p.kind==='fleet'){endHarvest();open('Fleet');return}
