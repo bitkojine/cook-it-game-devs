@@ -45,6 +45,7 @@ npm run test:surface
 node tests/release.mjs
 # In a separate terminal, while npm run dev is running:
 npx playwright install --with-deps chromium
+npm run test:entry
 npm run test:smoke
 ```
 

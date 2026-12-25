@@ -24,3 +24,15 @@ test('descent from exact antipode stays on the sphere and reaches the home',()=>
  assert.ok(Math.abs(Math.hypot(...mid.up)-1)<1e-9)
  assert.ok(greatCircleDistance(descentCamera(start,home,w,h,650).up,home)<.001)
 })
+
+test('landing from the centered globe zooms immediately to the playable district scale',async()=>{
+ const {mapScale}=await import('../map-camera.js')
+ for(const [width,height] of [[390,844],[1100,850]]){
+  const start=planetCamera(home,0,maxMetresPerPixel(width,height))
+  const target=1/mapScale(width,height,1)
+  const at=t=>descentCamera(start,home,width,height,t,target)
+  assert(at(120).mpp<start.mpp)
+  assert(Math.abs(at(DESCENT_MS).mpp-target)<1e-9)
+  assert(Math.abs(at(14000).mpp-target)<1e-9)
+ }
+})

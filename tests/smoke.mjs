@@ -38,7 +38,18 @@ try {
    await page.locator('#play').click({timeout:15000});await page.waitForFunction(()=>!document.querySelector('main').classList.contains('main-menu')&&!document.querySelector('main').classList.contains('landing'),{},{timeout:90000})
    await page.locator('#flight').waitFor({state:'visible',timeout:15000});assert.match(await page.locator('#fleetname').textContent(),/Deliver \d+ Burgers/);assert.match(await page.locator('#count').textContent(),/^\d+ \/ \d+$/)
    console.log(name+': factory visible');await page.waitForFunction(n=>window.__mmSmoke.draws>n,initial,{timeout:15000});const after=await page.evaluate(()=>window.__mmSmoke.draws);assert.ok(after>initial,'Factory must render after Play')
-   await page.locator('#flight').click();await page.locator('#panel[open]').waitFor();assert.match(await page.locator('#copy').textContent(),/burgers loaded/);assert.equal(await page.locator('.chain-row').count(),6);assert.ok(await page.locator('.production-focus').isVisible());assert.match(await page.locator('.crew-summary').textContent(),/Bots: /);const fleetRow=await page.locator('.chain-row').first().elementHandle();await page.waitForTimeout(1200);assert.ok(await page.evaluate(el=>el===document.querySelector('.chain-row'),fleetRow),'Fleet rows must retain DOM identity across polling and clock updates');if(process.env.MUNCH_SMOKE_SCREENSHOTS)await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-fleet.png`});if(await page.locator('#focus-production').isVisible()){await page.locator('#focus-production').click();await page.locator('#panel').waitFor({state:'hidden'});assert.ok(await page.locator('#actions').isVisible());await page.locator('#cancel').click()}else await page.locator('#close').click()
+   await page.locator('#flight').click();await page.locator('#panel[open]').waitFor();assert.match(await page.locator('#copy').textContent(),/burgers loaded/);assert.equal(await page.locator('.chain-row').count(),6);assert.ok(await page.locator('.production-focus').isVisible());assert.match(await page.locator('.crew-summary').textContent(),/Bots: /);const fleetRow=await page.locator('.chain-row').first().elementHandle()
+   const fleetFrame=()=>page.evaluate(()=>{
+    const el=document.querySelector('#focus-production'),{x,y,width,height}=el.getBoundingClientRect()
+    return {draws:window.__mmSmoke.draws,label:el.textContent,rect:[x,y,width,height]}
+   })
+   const initialFleet=await fleetFrame()
+   await page.waitForTimeout(1200)
+   const liveFleet=await fleetFrame()
+   assert.equal(liveFleet.draws,initialFleet.draws,'Factory must not redraw behind Fleet')
+   if(initialFleet.label===liveFleet.label&&initialFleet.rect[2]&&liveFleet.rect[2])
+    assert.deepEqual(liveFleet.rect,initialFleet.rect,'Production action moved during refresh')
+   assert.ok(await page.evaluate(el=>el===document.querySelector('.chain-row'),fleetRow),'Fleet rows must retain DOM identity across polling and clock updates');if(process.env.MUNCH_SMOKE_SCREENSHOTS)await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-fleet.png`});if(await page.locator('#focus-production').isVisible()){await page.locator('#focus-production').click();await page.locator('#panel').waitFor({state:'hidden'});assert.ok(await page.locator('#actions').isVisible());await page.locator('#cancel').click()}else await page.locator('#close').click()
    console.log(name+': Fleet inspected');
    // Exercise the new, real model preview locally without placing anything in production.
    if(url.protocol==='http:'){

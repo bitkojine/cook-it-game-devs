@@ -31,3 +31,37 @@ test('first person clears projecting grill counter and farm fence',()=>{
  assert(intersectsBuilding(2.85,0,{x:0,z:0},'farm',.32))
  assert(!intersectsBuilding(0,0,{x:0,z:0},'road',.32))
 })
+
+import * as T from 'three'
+import {staticGeometry} from '../static-geometry.mjs'
+test('static box and terrain batches preserve transformed faces, tint and normal direction',()=>{
+ for(const source of [new T.BoxGeometry(),new T.PlaneGeometry().rotateX(-Math.PI/2),new T.PlaneGeometry()]){
+  const mesh=new T.InstancedMesh(source,new T.MeshLambertMaterial(),3)
+  mesh.count=2
+  for(let i=0;i<mesh.count;i++){
+   const transform=new T.Matrix4().makeRotationFromEuler(new T.Euler(.3*i,.4,-.6*i,'YXZ'))
+   transform.scale(new T.Vector3(1,2,.35)).setPosition(i*15,8,-2)
+   mesh.setMatrixAt(i,transform);mesh.setColorAt(i,new T.Color(i?0xb75532:0x70ac48))
+  }
+  const geometry=staticGeometry(mesh),a=geometry.attributes
+  assert.equal(geometry.index.count,source.index.count*mesh.count)
+  for(let i=0;i<mesh.count;i++){
+   const matrix=new T.Matrix4(),tint=new T.Color()
+   mesh.getMatrixAt(i,matrix);mesh.getColorAt(i,tint)
+   for(let j=0;j<source.index.count;j++){
+    const src=source.index.getX(j),dst=geometry.index.getX(i*source.index.count+j)
+    const v=new T.Vector3().fromBufferAttribute(source.attributes.position,src).applyMatrix4(matrix)
+    const n=new T.Vector3().fromBufferAttribute(source.attributes.normal,src).applyNormalMatrix(new T.Matrix3().getNormalMatrix(matrix))
+    assert(v.distanceTo(new T.Vector3().fromBufferAttribute(a.position,dst))<1e-5)
+    assert(n.distanceTo(new T.Vector3().fromBufferAttribute(a.normal,dst))<1e-6)
+    assert(tint.equals(new T.Color().fromBufferAttribute(a.color,dst)))
+   }
+  }
+ }
+})
+test('terrain batch indices remain valid beyond 65535 vertices',()=>{
+ const mesh=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshLambertMaterial(),17000)
+ mesh.setColorAt(0,new T.Color())
+ const g=staticGeometry(mesh)
+ assert.equal(Math.max(...g.index.array.slice(-6)),67999)
+})

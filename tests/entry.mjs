@@ -1,21 +1,37 @@
 import {chromium,webkit} from 'playwright'
 import assert from 'node:assert/strict'
-const origin=new URL(process.env.MUNCH_SMOKE_URL||'http://127.0.0.1:18483')
+const origin=new URL(process.env.MUNCH_SMOKE_URL||'http://127.0.0.1:8787')
 const local=['localhost','127.0.0.1'].includes(origin.hostname)
 assert(local||origin.protocol==='https:')
 const engine=process.env.MUNCH_SMOKE_ENGINE||'chromium'
+const profile=process.env.MUNCH_SMOKE_PROFILE
+const profiles=[['portrait',390,844],['desktop',1100,850]].filter(([name])=>!profile||profile===name)
+assert(profiles.length,'Unknown MUNCH_SMOKE_PROFILE')
 const limit=setTimeout(()=>{console.error('Entry smoke exceeded 180s');process.exit(1)},180000)
 const browser=await ({chromium,webkit})[engine].launch({...(engine==='chromium'?{executablePath:process.env.MUNCH_CHROMIUM_PATH,args:['--use-gl=angle','--in-process-gpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}:{}),...(!local&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})})
 try{
- for(const [name,width,height] of [['portrait',390,844],['desktop',1100,850]]){
-  const p=await browser.newPage({viewport:{width,height},isMobile:name==='portrait',hasTouch:name==='portrait'})
+ for(const [name,width,height] of profiles){
+  const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:name==='portrait'?3:1,isMobile:name==='portrait',hasTouch:name==='portrait'})
   p.setDefaultTimeout(15000)
   if(process.env.MUNCH_GREEN_TOKEN)await p.route(origin.origin+'/**',r=>r.continue({headers:{...r.request().headers(),'OAI-Sites-Authorization':'Bearer '+process.env.MUNCH_GREEN_TOKEN}}))
   await p.addInitScript(()=>{
    window.draws=0
+   addEventListener('click',e=>{
+    if(e.target.id==='play'){window.enterAt=performance.now();window.firstFactory=null;window.completed=null;window.widePass=false}
+   },true)
+   const gl2=WebGL2RenderingContext.prototype,wait=gl2.clientWaitSync
+   gl2.clientWaitSync=function(...args){
+    const result=wait.apply(this,args)
+    if(window.firstFactory&&!window.completed&&(result===this.ALREADY_SIGNALED||result===this.CONDITION_SATISFIED))
+     window.completed=performance.now()
+    return result
+   }
    for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
     const gl=WebGL2RenderingContext.prototype,f=gl[n]
-    gl[n]=function(...args){window.draws++;return f.apply(this,args)}
+    gl[n]=function(...args){window.draws++
+     if(document.querySelector('main.landing:not(.planet-view)'))window.widePass=true
+     if(window.enterAt&&!window.firstFactory&&!document.querySelector('main').matches('.planet-view,.landing,.main-menu'))window.firstFactory=performance.now()
+     return f.apply(this,args)}
    }
   })
   const errors=[],statuses=[]
@@ -32,7 +48,17 @@ try{
    await p.locator('#flight').waitFor({state:'visible'})
    await p.waitForFunction(n=>window.draws>n&&!document.querySelector('main').matches('.planet-view,.landing,.main-menu'),before)
    assert(statuses.includes(200))
-   console.log(name,label,Date.now()-t,'ms',statuses.join(','))
+   const elapsed=Date.now()-t
+   await p.waitForFunction(()=>window.completed!==null)
+   const timing=await p.evaluate(()=>{
+    const requests=performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/world')&&r.startTime>=window.enterAt&&r.startTime<window.firstFactory)
+    const received=requests.at(-1)?.responseEnd
+    return {widePass:window.widePass,clickToFence:Math.round(window.completed-window.enterAt),clickToDraw:Math.round(window.firstFactory-window.enterAt),clickToData:received?Math.round(received-window.enterAt):null,dataToDraw:received?Math.round(window.firstFactory-received):null}
+   })
+   assert(!timing.widePass,'Unplayable local factory drawn during descent')
+   assert(timing.clickToFence>=timing.clickToDraw)
+   assert(timing.clickToDraw>=0,'Missing first factory frame')
+   console.log(name,label,elapsed,'ms',statuses.join(','),timing)
    assert(await p.locator('#game-fatal').isHidden())
    if(label==='Play')await p.locator('#return-menu').click()
   }

@@ -56,6 +56,9 @@ const main=document.querySelector('main'),play=$('play')
 function opening(){
  session++;mainMenu=true;entering=false;descending=false;view.menuPlanet()
  main.classList.add('main-menu');main.classList.remove('landing')
+ menuReady()
+}
+function menuReady(){
  text('play',renderReady?(operator?'Resume':'Play'):'Loading…');play.disabled=!renderReady
  $('menu-status').hidden=renderReady; text('menu-status',renderReady?'':'Loading…')
 }
@@ -87,7 +90,7 @@ $('return-menu').onclick=()=>{choose('inspect');opening()}
 function startLanding(ms){
  mainMenu=false;entering=false;descending=true
  main.classList.remove('main-menu');main.classList.add('landing')
- view.beginDescent(ms,resuming||matchMedia('(prefers-reduced-motion: reduce)').matches)
+ view.beginDescent(ms,resuming||matchMedia('(prefers-reduced-motion: reduce)').matches,state)
 }
 async function sync(op){
  if(waiting||!operator||mainMenu||descending)return
@@ -368,8 +371,20 @@ let last=0,previousFrame=0,renderedFrame=0
 function frame(ms){
  if(firstPerson&&ms-renderedFrame<1000/60-.5){requestAnimationFrame(frame);return}
  const dt=previousFrame?Math.min(.1,(ms-previousFrame)/1000):0;previousFrame=ms;renderedFrame=ms
- if(mainMenu&&entering&&state&&online)startLanding(ms)
- if(descending&&!view.advanceDescent(ms)){descending=false;main.classList.remove('landing')}
+ // The dialog owns input. Keep the live report and clock running without
+ // submitting another full-resolution factory frame behind its backdrop.
+ if($('panel').open){
+  if(ms-last>200){last=ms;update()}
+  requestAnimationFrame(frame);return
+ }
+ // Prepare the CPU-side district while the GPU finishes the menu globe.
+ if(mainMenu&&entering&&state&&online)startLanding(stamp)
+ if(!view.canDraw()){
+  if(firstPerson)view.advance(walkInput.active(),dt,state)
+  if(!mainMenu&&!descending&&ms-last>200){last=ms;update()}
+  requestAnimationFrame(frame);return
+ }
+ if(descending&&!view.advanceDescent(performance.now())){descending=false;main.classList.remove('landing')}
  if(state||mainMenu||descending){
   const global=view.isPlanet()
   document.querySelector('main').classList.toggle('planet-view',global)
@@ -377,7 +392,7 @@ function frame(ms){
   if(global){refreshGeography();const scale=view.planetScale();text('scale-label',scale.label);$('scale-line').style.width=scale.pixels+'px'}
   if(mainMenu||descending){
    view.render(state,0,[],false,ms/1000)
-   if(!renderReady){renderReady=true; opening();window.dispatchEvent(new Event('mm-ready'))}
+   if(!renderReady){renderReady=true; menuReady();window.dispatchEvent(new Event('mm-ready'))}
    requestAnimationFrame(frame);return
   }
   if(ms-last>200){last=ms;update()}

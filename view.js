@@ -1,4 +1,5 @@
-import {descentCamera,DESCENT_MS,LOCAL_APPROACH_MS} from './flight-camera.js'
+import {staticGeometry} from './static-geometry.mjs'
+import {descentCamera,DESCENT_MS} from './flight-camera.js'
 import {spawnWalk,walk,look,ground} from './walking.js'
 import {emotion,faces,facePixels} from './emotions.js'
 import {makeWater} from './water.js'
@@ -24,6 +25,17 @@ export function makeView(canvas){
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
+ // Keep at most one full-resolution frame in flight. Checking a WebGL 2
+ // fence with zero timeout leaves the event loop available for input.
+ const gl=renderer.getContext()
+ let pending=null
+ function canDraw(){
+  if(!pending)return true
+  if(gl.clientWaitSync(pending,0,0)===gl.TIMEOUT_EXPIRED)return false
+  gl.deleteSync(pending);pending=null
+  return true
+ }
+ function submitted(){pending=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)}
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,900)
  scene.background=new T.Color(0x319cbe)
  const povCamera=new T.PerspectiveCamera(67,1,.08,84)
@@ -38,7 +50,8 @@ export function makeView(canvas){
  const lit=new T.MeshLambertMaterial()
  const glow=new T.MeshBasicMaterial({side:T.DoubleSide})
  const obj=new T.Object3D(),color=new T.Color()
- function layer(shadow){
+ const staticLit=new T.MeshLambertMaterial({vertexColors:true})
+ function layer(shadow,batch=false){
   const pools=new Map()
   function put(g,tint,x,y,z,w,h,d,yaw=0,roll=0,pitch=0,bright=false){
    const key=g+bright
@@ -51,7 +64,12 @@ export function makeView(canvas){
      m.setColorAt(0,color);m.instanceColor.array.set(prev.instanceColor.array)
      m.count=prev.count;scene.remove(prev);prev.dispose()
     }
-    pools.set(key,m);scene.add(m)
+    if(batch&&!bright&&['grass','wall','b'].includes(g)){
+     m.batch=prev?.batch||new T.Mesh(new T.BufferGeometry(),staticLit)
+     m.batch.castShadow=m.castShadow;m.batch.receiveShadow=true
+     if(!prev)scene.add(m.batch)
+    }else scene.add(m)
+    pools.set(key,m)
    }
    const m=pools.get(key)
    obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,roll,'YXZ');obj.scale.set(w,h,d);obj.updateMatrix()
@@ -59,12 +77,18 @@ export function makeView(canvas){
   }
   return {put,reset(){for(const m of pools.values())m.count=0},end(){
    for(const m of pools.values()){
+    if(m.batch){
+     m.batch.geometry.dispose()
+     m.batch.geometry=staticGeometry(m)
+     m.batch.visible=m.count>0
+     continue
+    }
     m.instanceMatrix.needsUpdate=true
     if(m.instanceColor)m.instanceColor.needsUpdate=true
    }
   }}
  }
- const floor=layer(false),fixed=layer(true),live=layer(false)
+ const floor=layer(false,true),fixed=layer(true,true),live=layer(false)
  const previewColor=new T.Color(),previewTint=new T.Color(0x71e8c1)
  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)")
  let previousWorld,finished=[]
@@ -129,20 +153,28 @@ export function makeView(canvas){
  resize()
  function showPlanet(){if(walking)return;planet=localPlanetCamera(origin,cx,cz,0,w,h);planet.mpp=maxMetresPerPixel(w,h)}
  function menuPlanet(){menuMode=true;descent=null;showPlanet()}
- function beginDescent(ms,reduced=false){
+ function beginDescent(ms,reduced,s){
   if(!planet)showPlanet()
   menuMode=false
-  if(reduced){planet=null;cx=0;cz=0;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam();return}
+  // Reuse the district meshes on Resume. render() checks camera coverage,
+  // revision, plans and resize before reusing them.
+  cx=0;cz=0;angle=MAP_HOME_ANGLE;zoom=1;updateCam()
+  prepareDistrict(s)
+  if(reduced){planet=null;return}
   descent={ms,start:planet}
  }
  function advanceDescent(ms){
   if(!descent)return false
   const t=ms-descent.ms
-  if(t<DESCENT_MS){planet=descentCamera(descent.start,origin,w,h,t);return true}
-  if(planet){planet=null;cx=0;cz=0;angle=MAP_HOME_ANGLE;dirty=true}
-  const v=Math.max(0,Math.min(1,(t-DESCENT_MS)/LOCAL_APPROACH_MS))
-  zoom=.56+.44*(v*v*(3-2*v));updateCam()
-  if(v===1){descent=null;return false}return true
+  // Finish the whole camera move on the globe. Rendering a second,
+  // wider district for the last fraction of a second also rebuilt its
+  // shadow map and forced a GPU drain before the playable view.
+  if(t<DESCENT_MS){
+   planet=descentCamera(descent.start,origin,w,h,t,1/mapScale(w,h,1))
+   return true
+  }
+  planet=null;descent=null
+  return false
  }
  function focusLandmark(i){
   if(walking||menuMode||descent||!landmarks[i])return
@@ -218,6 +250,13 @@ export function makeView(canvas){
  function leave(){walking=null;dirty=true;scene.fog=null;updateCam()}
  function advance(keys,dt,s){if(walking)walk(walking,keys,dt,s.structures,s.plans,s.belts)}
  function aim(dx,dy){if(walking)look(walking,dx,dy)}
+ function prepareDistrict(s){
+  const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
+  const focusX=walking?.x??cx,focusZ=walking?.z??cz
+  if(dirty||Math.abs(wrapAngle(angle-oldAngle))>.065||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
+   dirty=false;oldAngle=angle;oldHalf=w/scale/2;last=key;oldX=focusX;oldZ=focusZ;oldExtent=extent;rebuild(s)
+  }
+ }
  function render(s,time,marks,building,waterTime=time){
   if(previousWorld!==s){
    if(!planet&&!reducedMotion.matches)for(const plan of completedBuilds(previousWorld,s))finished.push({plan,at:waterTime})
@@ -230,15 +269,11 @@ export function makeView(canvas){
    // Globe is static between gestures. Never downsample while moving; just
    // avoid redundant GPU work when the camera is unchanged.
    if(!descent&&(planet!==drawnPlanet||planet.mpp!==drawnMpp))overview.update(planet,w,h)
-   if(planet!==drawnPlanet||planet.mpp!==drawnMpp||drawnRevision!==overview.revision()){overview.render(planet,w,h);drawnPlanet=planet;drawnMpp=planet.mpp;drawnRevision=overview.revision()}
+   if(planet!==drawnPlanet||planet.mpp!==drawnMpp||drawnRevision!==overview.revision()){overview.render(planet,w,h);submitted();drawnPlanet=planet;drawnMpp=planet.mpp;drawnRevision=overview.revision()}
    return
   }
   if(drawnPlanet)overview.suspend();drawnPlanet=null;water.tick(waterTime)
-  const key=s.rev+'|'+s.plans.map(p=>p.k).join('/')
-  const focusX=walking?.x??cx,focusZ=walking?.z??cz
-  if(dirty||Math.abs(wrapAngle(angle-oldAngle))>.065||w/scale/2>oldHalf+4||last!==key||Math.hypot(focusX-oldX,focusZ-oldZ)>7||extent>oldExtent+4||extent<oldExtent-25){
-   dirty=false;oldAngle=angle;oldHalf=w/scale/2;last=key;oldX=focusX;oldZ=focusZ;oldExtent=extent;rebuild(s)
-  }
+  prepareDistrict(s)
   live.reset()
   const p=live.put,t=time%10000
   function mark(k,col,y=.16){
@@ -371,7 +406,7 @@ export function makeView(canvas){
    povCamera.rotation.set(walking.pitch,walking.yaw,0,'YXZ')
    povCamera.updateMatrixWorld()
   }
-  renderer.render(scene,walking?povCamera:camera)
+  renderer.render(scene,walking?povCamera:camera);submitted()
  }
- return {pan,gesture,pick,render,screen,enter,leave,advance,aim,menuPlanet,beginDescent,advanceDescent,showPlanet,focusLandmark,planetDetails,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home(k="0,0"){menuMode=false;descent=null;planet=null;cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
+ return {pan,gesture,pick,canDraw,render,screen,enter,leave,advance,aim,menuPlanet,beginDescent,advanceDescent,showPlanet,focusLandmark,planetDetails,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home(k="0,0"){menuMode=false;descent=null;planet=null;cx=terrain[k].x;cz=terrain[k].z;angle=MAP_HOME_ANGLE;zoom=1;dirty=true;updateCam()}}
 }
