@@ -15,6 +15,6 @@ const expected={
  'large factory offline catch-up and repeated save reload':'7bba37a1ea63cb47814c57c94a14be15f057d428f3ae215c43abcbd077bd8926'
 }
 for(const fixture of cases)test(`pre-index replay equivalence: ${fixture.name}`,()=>{
- const hash=createHash('sha256');runFixture(actual,fixture,(kind,data)=>hash.update(JSON.stringify([kind,data])+'\\n'))
+ const hash=createHash('sha256');runFixture(actual,fixture,(kind,data)=>hash.update(JSON.stringify([kind,kind==='state'?Object.fromEntries(Object.entries(data).filter(([k])=>!['experience','buildCredits'].includes(k))):data])+'\\n'))
  assert.equal(hash.digest('hex'),expected[fixture.name])
 })

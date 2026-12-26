@@ -1,3 +1,4 @@
+import {availableTools} from './progression.mjs'
 import {connect} from './entry.mjs'
 import {landmarks} from './mars/landmarks.mjs'
 import {icons} from './icons.generated.mjs'
@@ -24,6 +25,7 @@ try{view=makeView(canvas)}catch(e){fatal('RENDERER_INIT','Unable to initialize t
 canvas.addEventListener('webglcontextlost',()=>fatal('RENDERER_LOST','The browser lost the graphics context. Reload to reconnect to the shared factory.'))
 let state,stamp=0,mode='inspect',cat='Food',marks=[],inspect,drag,waiting=false,online=false,toastTimer,dialog='',lastFleet
 const categories={Farm:['farm','garden'],Process:['grill','mill','oven','garage'],Route:['belt','road','remove'],Storage:['storage','port']}
+const level=()=>state?.progression?.level||1
 const categoryLabels={Farm:'Grow',Process:'Cook',Route:'Connect',Storage:'Store'}
 const occupied=k=>state?.structures[k]||state?.belts.find(l=>l.path.slice(1,-1).includes(k))
 const names={inspect:'Inspect',remove:'Salvage'}
@@ -41,19 +43,20 @@ function tabs(name){
  cat=name
  for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.id===name)
  $('slots').replaceChildren()
- for(const k of categories[cat]){
+ const options=availableTools(categories[cat],level())
+ for(const k of options){
   const el=document.createElement('button');el.id=k
   el.innerHTML=icon(k)+'<span class="slot-label">'+(types[k]?.label||names[k])+'</span><small>'+(types[k]?types[k].cost+' alloy':k==='remove'?'Refund':'Details')+'</small>'
   el.onclick=()=>choose(k===mode?'inspect':k);$('slots').append(el)
  }
- choose(categories[cat][0])
+ choose(options[0]||'inspect')
 }
 for(const name of Object.keys(categories)){
  const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+'<span>'+categoryLabels[name]+'</span>';b.onclick=()=>tabs(name);$('tabs').append(b)
 }
 
-let operator,session=0,landingTimer,resuming=false,harvestGuide=false,harvestChoice=null
-try{operator=localStorage.getItem('mm.operator.v2');harvestChoice=localStorage.getItem('mm.harvestHints.v2');harvestGuide=harvestChoice==='on'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
+let operator,session=0,landingTimer,resuming=false,harvestGuide=true,lastLevel=0
+try{operator=localStorage.getItem('mm.operator.v2')}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
 let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
@@ -141,7 +144,7 @@ function action(label,desc,btn,disabled=false){
  $('actions').hidden=!label
  $('controls').hidden=mode==='inspect'&&!inspect
  $('quick').hidden=true
- $('quick').disabled=false;$('skip-harvest').hidden=true
+ $('quick').disabled=false
  $('ok').hidden=!btn
  if(btn){text('ok',btn);$('ok').disabled=disabled}
 }
@@ -166,7 +169,10 @@ function getHarvestPlan(s){
     else if(recovery.cell)harvestPlan={title:({farm:'Plant your first wheat',mill:'Turn wheat into flour',oven:'Bake some bread',garden:'Grow tomatoes',grill:'Make burgers',port:'Ship your food'})[type],detail:({farm:'Start with a small wheat field.',mill:'Your robots carry wheat to the mill.',oven:'The oven turns flour into buns.',garden:'Burgers need tomatoes as well as bread.',grill:'Combine buns and tomatoes into burgers.',port:'Send the burgers out to the fleet.'})[type],button:({farm:'Plant wheat',mill:'Build mill',oven:'Build oven',garden:'Plant tomatoes',grill:'Build grill',port:'Build spaceport'})[type],kind:type,cells:[recovery.cell]}
     else harvestPlan={title:'Restore the food chain',detail:s.stock<types[type].cost?'Not enough alloy for '+label+'. Salvage a building or conveyor to recover alloy.':'No reachable vacant site for '+label+'. Inspect the factory before building.',button:'Fleet',kind:'inspectFleet'}
    }else if(route)harvestPlan={title:status==='lost'?'Build a new route':'Your first conveyor',detail:name(route.cells[0])+' → '+name(route.cells.at(-1))+'. Preview the route, then place it to deliver real cargo.',button:'Plan route',kind:'belt',cells:route.cells}
-   else harvestPlan={title:'Your first delivery',detail:'Find a free output and an input that needs supplies. Check Fleet for the current bottleneck.',button:'Fleet',kind:'inspectFleet'}
+   else {
+    const plot=Object.keys(terrain).find(k=>!checkPlan(s,{action:'build',type:'farm',cells:[k]}).error)
+    harvestPlan=plot?{title:'Grow your own wheat',detail:'Build another field to supply the shared factory.',button:'Plant wheat',kind:'farm',cells:[plot]}:{title:'Your first delivery',detail:'Find a free output or salvage a site to recover alloy.',button:'Fleet',kind:'inspectFleet'}
+   }
   }
  }
  return harvestPlan
@@ -174,20 +180,26 @@ function getHarvestPlan(s){
 function showHarvest(s,invitation=false){
  const p=getHarvestPlan(s)
  action(p.title,p.detail)
- $('skip-harvest').hidden=false
  $('quick').hidden=!p.button;text('quick',p.button||'')
  $('quick').disabled=!online&&Object.hasOwn(types,p.kind)
 }
-function setHarvestGuide(active){
- harvestGuide=active;harvestChoice=active?'on':'off'
- try{localStorage.setItem('mm.harvestHints.v2',active?'on':'off')}catch{notify('Unable to save guide preference on this device.')}
- update()
-}
-function endHarvest(){setHarvestGuide(false)}
 function update(){
  if(!state)return
  const s=state
- main.classList.toggle('discovery',harvestChoice!=='off'&&!s.signed&&s.firstHarvest?.status!=='delivered')
+ const lvl=level(),xp=s.progression?.xp||0
+ harvestGuide=!s.signed&&!s.me.last
+ main.classList.toggle('discovery',lvl===1)
+ text('level-label','LVL '+lvl);text('xp-label',xp+' XP')
+ $('xp-fill').style.width=(xp%20)*5+'%'
+ $('flight').hidden=lvl<5&&!s.signed&&!s.me.last&&s.firstHarvest?.status!=='delivered'
+ $('resources').hidden=lvl<4
+ $('bar').hidden=lvl<2
+ for(const [category,items] of Object.entries(categories))$(category).hidden=!availableTools(items,lvl).length
+ $('explore').hidden=lvl<3
+ $('planet').hidden=lvl<2
+ $('menu').hidden=lvl<6||mode!=='inspect'
+ if(lastLevel&&lvl>lastLevel)notify('Level '+lvl+' · '+({2:'Grow',3:'Cook',4:'Connect',5:'Fleet orders',6:'Store and roads',7:'More robots'}[lvl]||'Nice work!'))
+ lastLevel=lvl
  for(const item of ['wheat','tomato','burger']){
   text(item,Object.values(s.structures).reduce((sum,b)=>sum+(types[b.type].output===item?b.output:0),item==='burger'?s.delivered:0))
  }
@@ -226,7 +238,6 @@ function update(){
   }else if(occupied(inspect))action("Conveyor","Carries cargo every two seconds per tile.","Salvage")
   else action((v.rich?'Rich soil':'Grassland')+' · '+inspect,v.h+' m elevation · '+(v.rich?'Fast harvest':'Standard harvest'))
  }else if(harvestGuide)showHarvest(s)
- else if(harvestChoice===null&&!s.signed&&s.firstHarvest?.status!=='delivered')showHarvest(s,true)
  else action('','')
  if($('panel').open)dialogContent()
 }
@@ -236,12 +247,13 @@ const fleetStages=['farm','mill','oven','garden','grill','port']
 const fleetMarkup='<div class="fleet-summary"><strong id="fleet-cargo"></strong><span id="fleet-cargo-label"></span><small id="fleet-reservations"></small></div><div class="fleet-info"><span id="fleet-time"></span><span id="fleet-account"></span></div><p id="fleet-contract-status"></p><section class="production-focus"><small id="production-freshness"></small><b id="production-title"></b><p id="production-detail"></p></section><h3>Food chain</h3><div class="chain">'+fleetStages.map(t=>'<div class="chain-row">'+icon(t)+'<div><b>'+types[t].label+'</b><small id="stage-'+t+'"></small></div><span id="output-'+t+'"></span></div>').join('')+'</div><p class="crew-summary" id="crew-summary"></p><p id="fleet-last" hidden></p><section id="fleet-history" hidden><h3>Recent flights</h3>'+Array.from({length:5},(_,i)=>'<p id="flight-history-'+i+'" hidden></p>').join('')+'</section>'
 function fleetContent(s){
  const report=currentReport(s),c=report.contract
+ $('panel').classList.toggle('basic-fleet',level()<7)
  // Keep icons and rows mounted; clock and polling only update changed text.
  if(dialogHTML!==fleetMarkup){$('copy').innerHTML=fleetMarkup;dialogHTML=fleetMarkup}
  $('focus-production').hidden=!(report.focus.key||report.focus.build)
  $('sign').hidden=c.signed||!c.canSign;$('sign').disabled=!online
  const r=s.rush,o=s.signed
- $('rush').hidden=!r||c.signed
+ $('rush').hidden=level()<7||!r||c.signed
  $('rush').disabled=!online||!!r&&now()>=r.closes
  if(r)text('rush','Sign rush · '+r.goal+' burgers in '+countdown(r.deadline)+'\n+'+r.reward+' credits on fill · Miss +'+(r.advance+r.penalty)+' debt')
  text('sign','Sign standard · '+c.total+' burgers in '+countdown(s.due)+'\n+8 credits on fill · Miss +5 debt')
@@ -266,11 +278,11 @@ function fleetContent(s){
  $('fleet-history').hidden=!s.log.length
  for(let i=0;i<5;i++){const f=s.log[i];$('flight-history-'+i).hidden=!f;if(f)text('flight-history-'+i,'Flight '+f.fleet+' · '+f.shipped+' shipped')}
 }
-const guideMarkup='<p class="guide-intro">Explore at your own pace. If you get stuck, pick a hint.</p><button id="start-harvest"></button><details class="guide-topic"><summary>Move around</summary><p>Drag to pan, pinch to zoom, twist two fingers to rotate. Center brings you back. Explore lets you walk among the bots: hold to walk and drag to look. On Mac, use V and WASD.</p></details><details class="guide-topic"><summary>Build something</summary><p>Choose a building, tap a plot, then place it. Tap a site to see what it needs. Drag a conveyor between compatible machines or draw roads to speed up bots.</p></details><details class="guide-topic"><summary>Food and orders</summary><p>Wheat becomes flour, then buns. Grills combine buns and tomatoes into burgers. A spaceport loads them for the fleet. Open Fleet to see and accept orders; missed signed deadlines can add debt.</p></details><details class="guide-topic"><summary>The shared world</summary><p>Every operator shares this valley; anyone can dismantle a building. Production catches up when players return. Planet opens the global view, with measured Martian terrain and fictional terraforming.</p></details>'
+const guideMarkup='<p class="guide-intro">Explore at your own pace. If you get stuck, pick a hint.</p><details class="guide-topic"><summary>Move around</summary><p>Drag to pan, pinch to zoom, twist two fingers to rotate. Center brings you back. Explore lets you walk among the bots: hold to walk and drag to look. On Mac, use V and WASD.</p></details><details class="guide-topic"><summary>Build something</summary><p>Choose a building, tap a plot, then place it. Tap a site to see what it needs. Drag a conveyor between compatible machines or draw roads to speed up bots.</p></details><details class="guide-topic"><summary>Food and orders</summary><p>Wheat becomes flour, then buns. Grills combine buns and tomatoes into burgers. A spaceport loads them for the fleet. Open Fleet to see and accept orders; missed signed deadlines can add debt.</p></details><details class="guide-topic"><summary>The shared world</summary><p>Every operator shares this valley; anyone can dismantle a building. Production catches up when players return. Planet opens the global view, with measured Martian terrain and fictional terraforming.</p></details>'
 function dialogContent(){
  const s=state
  $('jobs').hidden=dialog!=='Fleet';$('east').hidden=dialog!=='Field guide'
- if(dialog==='Fleet'){fleetContent(s);return}
+ if(dialog==='Fleet'){fleetContent(s);$('jobs').hidden=level()<7;return}
  $('rush').hidden=true; $('sign').hidden=true; $('focus-production').hidden=true
  let body=''
  if(dialog==='Workers'){
@@ -278,14 +290,10 @@ function dialogContent(){
  }else body=guideMarkup
 
  if(dialogHTML!==body){$('copy').innerHTML=body;dialogHTML=body}
- if(dialog==='Field guide')text('start-harvest',harvestGuide?'Hide first-delivery hints':'Show first-delivery hints')
+
 }
-function open(d){if(!state)return;dialog=d;text('title',d);dialogContent();$('panel').showModal()}
+function open(d){if(!state)return;$('panel').classList.remove('basic-fleet');dialog=d;text('title',d);dialogContent();$('panel').showModal()}
 $('flight').onclick=()=>open('Fleet');$('jobs').onclick=()=>open('Workers');$('menu').onclick=()=>open('Field guide')
-$('copy').addEventListener('click',e=>{
- if(e.target.id!=='start-harvest')return
- $('panel').close();choose('inspect');setHarvestGuide(!harvestGuide)
-})
 $('focus-production').onclick=()=>{
  if(!state)return
  const f=currentReport(state).focus
@@ -302,12 +310,8 @@ $('rush').onclick=()=>sign('rush',state.rush.goal)
 $('close').onclick=()=>$('panel').close()
 $('quick').onclick=()=>{
  if(!state||mode!=='inspect'||inspect)return
- if(!harvestGuide){
-  if(harvestChoice!==null)return
-  setHarvestGuide(true)
- }
  const p=getHarvestPlan(state)
- if(p.kind==='fleet'){endHarvest();open('Fleet');return}
+ if(p.kind==='fleet'){open('Fleet');return}
  if(p.kind==='inspectFleet'){open('Fleet');return}
  if(p.kind==='follow'){view.home(p.cells[Math.floor(p.cells.length/2)]);return}
  const error=checkPlan(state,{action:'build',type:p.kind,cells:p.cells}).error
@@ -317,8 +321,6 @@ $('quick').onclick=()=>{
  tabs(category);choose(p.kind)
  marks=[...p.cells];view.home(marks[Math.floor(marks.length/2)]);update()
 }
-$('skip-harvest').onclick=endHarvest
-$('more').onclick=()=>{choose('inspect');endHarvest()}
 $('east').onclick=()=>{view.home('10,-2');$('panel').close()}
 $('center').onclick=()=>view.home()
 $('planet').onclick=()=>{choose('inspect');view.showPlanet()}
@@ -340,7 +342,7 @@ function refreshGeography(){
 }
 $('cancel').onclick=()=>choose('inspect')
 $('ok').onclick=()=>{
- if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice(),...(mode==='belt'&&harvestGuide?{firstHarvest:true}:{})};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
+ if(mode!=='inspect'){const op={action:mode==='remove'?'remove':'build',type:mode,cells:marks.slice(),...(mode==='belt'&&state.firstHarvest?.status!=='delivered'?{firstHarvest:true}:{})};const {error}=checkPlan(state,op);if(online&&!error)submit(op);else notify(error||'Offline · placement paused')}
  else if(inspect){const k=inspect;choose('remove');marks=[k];update()}
 
  else open($('ok').textContent==='Fleet'?'Fleet':'Workers')
@@ -375,7 +377,7 @@ function toggleView(){
 function editable(el){return !!el?.closest?.('input, textarea, select, [contenteditable=true]')}
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||editable(e.target)||$('panel').open)return
- if(e.code==='KeyV'&&!e.repeat){e.preventDefault();toggleView()}
+ if(e.code==='KeyV'&&!e.repeat&&level()>=3){e.preventDefault();toggleView()}
  else if(firstPerson&&movement.has(e.code)){e.preventDefault();walkInput.press(e.code)}
 })
 document.addEventListener('keyup',e=>walkInput.release(e.code))

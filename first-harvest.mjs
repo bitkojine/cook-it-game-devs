@@ -1,4 +1,5 @@
 import {terrain,types,capacity} from './world.mjs'
+import {earn} from './progression.mjs'
 import {checkPlan,inputSlot,occupied} from './construction.mjs'
 
 // Recommend a real, affordable short route between existing compatible
@@ -94,7 +95,7 @@ export function firstRouteDelivered(s,path,item){
  const id=s.harvestActive?.[path[0]]
  const progress=s.harvest?.[id]
  if(progress?.status!=='connected')return
- progress.status='delivered';progress.item=item;progress.deliveredAt=s.now
+ earn(s,id,20);progress.status='delivered';progress.item=item;progress.deliveredAt=s.now
  delete s.harvestActive[path[0]]
 }
 export function firstRouteRemoved(s,path){

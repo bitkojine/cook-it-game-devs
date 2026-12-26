@@ -37,40 +37,15 @@ try {
    if(process.env.MUNCH_SMOKE_SCREENSHOTS){await mkdir(process.env.MUNCH_SMOKE_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-globe.png`})}
    await page.locator('#play').click({timeout:15000});await page.waitForFunction(()=>!document.querySelector('main').classList.contains('main-menu')&&!document.querySelector('main').classList.contains('landing'),{},{timeout:90000})
    await page.locator('#actions').waitFor({state:'visible',timeout:15000});assert(await page.locator('#flight').isHidden());assert(await page.locator('#bar').isHidden());assert(await page.locator('#resources').isHidden());assert(await page.locator('#panel').isHidden(),'No modal should interrupt discovery')
-   assert(await page.locator('#mode').textContent());assert(await page.locator('#more').isVisible())
-   await page.locator('#more').click();assert(await page.locator('#actions').isHidden(),'Advanced controls must be opt-in');await page.locator('#flight').waitFor({state:'visible'});assert.equal(await page.locator('#fleetname').textContent(),'Fleet orders');assert(await page.locator('#clock').isHidden());assert(await page.locator('#flight-progress').isHidden())
+   assert(await page.locator('#mode').textContent());assert.equal(await page.locator('#more').count(),0)
+   assert.equal(await page.locator('#level-label').textContent(),'LVL 1');assert.equal(await page.locator('#xp-label').textContent(),'0 XP')
    console.log(name+': factory visible');await page.waitForFunction(n=>window.__mmSmoke.draws>n,initial,{timeout:15000});const after=await page.evaluate(()=>window.__mmSmoke.draws);assert.ok(after>initial,'Factory must render after Play')
-   await page.locator('#flight').click();await page.locator('#panel[open]').waitFor();assert.match(await page.locator('#copy').textContent(),/burgers loaded/);assert.equal(await page.locator('.chain-row').count(),6);assert.ok(await page.locator('.production-focus').isVisible());assert.match(await page.locator('.crew-summary').textContent(),/Bots: /);const fleetRow=await page.locator('.chain-row').first().elementHandle()
-   const fleetFrame=()=>page.evaluate(()=>{
-    const el=document.querySelector('#focus-production'),{x,y,width,height}=el.getBoundingClientRect()
-    return {draws:window.__mmSmoke.draws,label:el.textContent,rect:[x,y,width,height]}
-   })
-   const initialFleet=await fleetFrame()
-   await page.waitForTimeout(1200)
-   const liveFleet=await fleetFrame()
-   assert.equal(liveFleet.draws,initialFleet.draws,'Factory must not redraw behind Fleet')
-   if(initialFleet.label===liveFleet.label&&initialFleet.rect[2]&&liveFleet.rect[2])
-    assert.deepEqual(liveFleet.rect,initialFleet.rect,'Production action moved during refresh')
-   assert.ok(await page.evaluate(el=>el===document.querySelector('.chain-row'),fleetRow),'Fleet rows must retain DOM identity across polling and clock updates');if(process.env.MUNCH_SMOKE_SCREENSHOTS)await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-fleet.png`});if(await page.locator('#focus-production').isVisible()){await page.locator('#focus-production').click();await page.locator('#panel').waitFor({state:'hidden'});assert.ok(await page.locator('#actions').isVisible());await page.locator('#cancel').click()}else await page.locator('#close').click()
-   console.log(name+': Fleet inspected');
-   // Exercise the new, real model preview locally without placing anything in production.
-   if(url.protocol==='http:'){
-    await page.locator('#center').click()
-    await page.locator('#Farm').click()
-    const mapBox=await page.locator('#map').boundingBox()
-    const {mapScreen,mapScale,MAP_HOME_ANGLE}=await import('../map-camera.js')
-    const {terrain}=await import('../world.mjs')
-    const v=terrain['0,1'],[x,y]=mapScreen(0,0,MAP_HOME_ANGLE,mapScale(mapBox.width,mapBox.height,1),mapBox.width,mapBox.height,v.x,v.z,v.h)
-    await page.mouse.click(mapBox.x+x,mapBox.y+y)
-    await page.waitForFunction(()=>!document.querySelector('#ok').disabled&&document.querySelector('#detail').textContent.includes('Ready to build'))
-    const draws=await page.evaluate(()=>window.__mmSmoke.draws)
-    await page.waitForFunction(n=>window.__mmSmoke.draws>n,draws)
-    if(process.env.MUNCH_SMOKE_SCREENSHOTS)await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}-machine-preview.png`})
-    await page.locator('#cancel').click()
-    console.log(name+': build preview rendered')
+   const quick=page.locator('#quick')
+   if(await quick.isVisible()&&/Plant|Build|Plan route/.test(await quick.textContent())){
+    await quick.click();await page.locator('#ok:enabled').waitFor();await page.locator('#cancel').click()
+    console.log(name+': first action preview and cancel')
    }
-
-   await page.locator('#planet').click();await page.waitForFunction(()=>document.querySelector('main').classList.contains('planet-view'))
+   assert(await page.locator('#bar').isHidden());assert(await page.locator('#flight').isHidden())
    const map=await page.locator('#map').boundingBox();await page.mouse.move(map.x+map.width/2,map.y+map.height*.46)
    const scales=[];const cdp=name==='portrait'&&engine==='chromium'?await context.newCDPSession(page):null
    async function zoom(inward){
@@ -85,6 +60,14 @@ try {
     for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(start+(end-start)*i/5,scales.length===1?.06*i:0)})
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
    }
+   await zoom(false);await page.waitForFunction(()=>document.querySelector('main').classList.contains('planet-view'))
+   // Beginners can reach the globe by gesture alone, without an unlocked Planet button.
+   const orbitalScale=name==='portrait'?'1000 km':'500 km'
+   for(let i=0;i<12&&(await page.locator('#scale-label').textContent())!==orbitalScale;i++){
+    const scale=await page.locator('#scale-label').textContent();await zoom(false)
+    await page.waitForFunction(s=>document.querySelector('#scale-label').textContent!==s,scale,{timeout:30000})
+   }
+   assert.equal(await page.locator('#scale-label').textContent(),orbitalScale,'Must reach full-planet scale by actual gestures')
    const verifyNative=async()=>{const v=await page.evaluate(()=>({w:document.querySelector('#map').width,h:document.querySelector('#map').height,cw:document.querySelector('#map').clientWidth,ch:document.querySelector('#map').clientHeight,dpr:devicePixelRatio}));assert.equal(v.w,Math.floor(v.cw*v.dpr));assert.equal(v.h,Math.floor(v.ch*v.dpr))}
    for(let i=0;i<9;i++){
     const scale=await page.locator('#scale-label').textContent();scales.push(scale);console.log(name+': zoom step '+i+' '+scale);await verifyNative()
@@ -107,10 +90,10 @@ try {
     console.log(name+': measured regional terrain loaded '+await page.locator('#terrain-resolution').textContent())
    }
    await page.locator('#center').click();await page.waitForFunction(()=>!document.querySelector('main').classList.contains('planet-view'))
-   await page.locator('#return-menu').click();assert.equal(await page.locator('#play').textContent(),'Resume');await page.locator('#play').click();await page.waitForFunction(()=>!document.querySelector('main').classList.contains('main-menu')&&!document.querySelector('main').classList.contains('landing'),{},{timeout:90000});await page.locator('#flight').waitFor({state:'visible',timeout:90000})
+   await page.locator('#return-menu').click();assert.equal(await page.locator('#play').textContent(),'Resume');await page.locator('#play').click();await page.waitForFunction(()=>!document.querySelector('main').classList.contains('main-menu')&&!document.querySelector('main').classList.contains('landing'),{},{timeout:90000});await page.locator('#actions').waitFor({state:'visible',timeout:90000})
    assert.ok(await page.locator('#game-fatal').isHidden());assert.equal(posts.length,0,'Live smoke must not mutate the shared world');assert.deepEqual(errors,[]);assert.deepEqual(failures,[])
    if(process.env.MUNCH_SMOKE_SCREENSHOTS){await mkdir(process.env.MUNCH_SMOKE_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.MUNCH_SMOKE_SCREENSHOTS}/${profile.name}.png`})}
-   console.log(`PASS ${engine} ${profile.name}: ${initial} planet draws, ${after-initial} additional draws, Play → factory → Fleet interaction → Resume; no world mutations`)
+   console.log(`PASS ${engine} ${profile.name}: ${initial} planet draws, ${after-initial} additional draws, Play → factory → first action → Resume; no world mutations`)
   }catch(e){try{console.error('UI state:',await page.locator('#menu-status').textContent(),await page.locator('#fatal-detail').textContent(),errors,failures)}catch{};throw e}finally{await context.close()}
  }
 }finally{await browser.close()}

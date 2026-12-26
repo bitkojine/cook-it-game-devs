@@ -2,6 +2,7 @@ import {terrain,types,duration,capacity} from './world.mjs'
 import * as fleet from './mars/simulation.mjs'
 import {inputSlot as slot,checkPlan} from './construction.mjs'
 import {rememberFirstRoute,firstRouteConnected,firstRouteDelivered,firstRouteRemoved} from './first-harvest.mjs'
+import {earn,rememberBuild,finishBuild} from './progression.mjs'
 function belt(path){return {path,items:[]}}
 function receive(s,k,item){
  const b=s.structures[k],field=slot(b,item)
@@ -171,6 +172,7 @@ function complete(s,w){
   s.plans.splice(s.plans.indexOf(p),1)
   s.belts.push(belt(p.path))
   firstRouteConnected(s,p.path)
+  finishBuild(s,p.k)
   s.rev++
  }else{
   const p=s.plans.find(p=>p.k===w.k&&p.bot===w.id)
@@ -186,7 +188,7 @@ function complete(s,w){
    delete s.structures[p.k];if(p.type!=='belt')s.stock+=types[p.type].cost
   }else if(p.path){
    s.plans.push(p);move(s,w,{kind:'wire',to:p.path.at(-1)},p.path);return
-  }else s.structures[p.k]=structure(p.type)
+  }else {s.structures[p.k]=structure(p.type);finishBuild(s,p.k)}
   w.happy=s.now+3
   s.rev++
  }
@@ -195,7 +197,7 @@ function launch(s){
  const shipped=s.delivered
  for(const c of s.contracts){
   const l=s.book.operators[c.id],filled=s.book.contracts[c.key].delivered
-  if(filled===c.goal)l.debt=Math.max(0,l.debt-c.extra)
+  if(filled===c.goal){earn(s,c.id,20);l.debt=Math.max(0,l.debt-c.extra)}
   l.last={fleet:s.fleet,goal:c.goal,filled}
   if(c.rush)l.last.rush=true
  }
@@ -275,19 +277,20 @@ export function command(s,op,id){
   const {goal,extra,deadline,advance,penalty,reward}=terms,key=s.fleet+'-'+s.contracts.length
   fleet.issue(s.book,{id:key,amount:goal,deadline:deadline*1000,advance,penalty,reward})
   fleet.accept(s.book,id,key)
-  s.contracts.push({id,key,goal,extra,...(rush?{rush:true}:{})});allocate(s);return
+  earn(s,id,10);s.contracts.push({id,key,goal,extra,...(rush?{rush:true}:{})});allocate(s);return
  }
  const cells=op.cells
  const {error,bill,wire,remove,target,start}=checkPlan(s,op)
  if(error)return error
  s.stock-=bill
  if(wire){
-  s.plans.push({k:start,type:'belt',path:cells})
+  s.plans.push({k:start,type:'belt',path:cells});rememberBuild(s,id,start,10)
   if(op.firstHarvest===true)rememberFirstRoute(s,id,cells)
  }
  else for(const k of cells){
   if(remove&&s.structures[k])s.structures[k].removing=true
   s.plans.push({k,type:remove?target:op.type,remove})
+  if(!remove)rememberBuild(s,id,k,op.type==='road'?2:10)
  }
  s.rev++
 }
