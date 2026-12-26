@@ -12,6 +12,8 @@ test('published worker serves clients, shares builds, preserves old rooms and ad
  const send=(id,op,path='/world')=>worker.fetch(new Request('https://example.org'+path,{method:op?'POST':'GET',headers:{'X-Player':id,'Content-Type':'application/json'},body:op&&JSON.stringify(op)}),{DB})
  const real=Date.now
  let now=real()
+ const {create}=await import('../sim.mjs')
+ db.prepare('INSERT INTO rooms VALUES (?,0,?)').run('mm:green-mars:district-2',JSON.stringify(create(now)))
  Date.now=()=>now
  try{
   assert((await (await send(a,null,'/')).text()).includes('Mechanical Munchies'))
@@ -55,7 +57,7 @@ test('one GET advances six hours after disconnect and a newer revision wins',asy
  const state=create(start)
  command(state,{action:'build',type:'grill',cells:['0,1']},'a')
  command(state,{action:'pledge'},'a')
- const key='mm:green-mars:district-1'
+ const key='mm:green-mars:district-2'
  const db=new DatabaseSync(':memory:')
  db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
  const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}}
@@ -89,7 +91,7 @@ test('first-harvest progress is private and reflects only accepted cargo on your
  command(s,{action:'build',type:'grill',cells:[k]},'setup')
  advance(s,now)
  const route=suggestFirstRoute(s);assert(route)
- db.prepare("INSERT INTO rooms VALUES ('mm:green-mars:district-1',0,?)").run(JSON.stringify(s))
+ db.prepare("INSERT INTO rooms VALUES ('mm:green-mars:district-2',0,?)").run(JSON.stringify(s))
  let clock=now;Date.now=()=>clock
  const send=async(id,op)=> (await worker.fetch(new Request('https://example.org/world',{method:op?'POST':'GET',headers:{'X-Player':id,'Content-Type':'application/json'},body:op&&JSON.stringify(op)}),{DB})).json()
  try{
@@ -101,5 +103,29 @@ test('first-harvest progress is private and reflects only accepted cargo on your
   const delivered=await send(a);assert.equal(delivered.firstHarvest.status,'delivered')
   assert.equal(delivered.firstHarvest.item,route.item)
   assert.equal((await send(b)).firstHarvest,null)
+ }finally{Date.now=real;db.close()}
+})
+
+test('new planet is empty, both operators share real builds and the old world remains unchanged',async()=>{
+ const db=new DatabaseSync(':memory:')
+ db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
+ const old='mm:green-mars:district-1'
+ db.prepare('INSERT INTO rooms VALUES (?,4,?)').run(old,'old-world')
+ const DB={prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:()=>stmt.get(...args),run:()=>({meta:stmt.run(...args)})}}}}}
+ const a=crypto.randomUUID(),b=crypto.randomUUID()
+ const send=async(id,op)=> (await worker.fetch(new Request('https://example.org/world',{method:op?'POST':'GET',headers:{'X-Player':id,'Content-Type':'application/json'},body:op&&JSON.stringify(op)}),{DB})).json()
+ let clock=Date.now();const real=Date.now;Date.now=()=>clock
+ try{
+  const fresh=await send(a)
+  assert.deepEqual(fresh.structures,{});assert.deepEqual(fresh.belts,[])
+  assert.equal(fresh.workers.length,3);assert.equal(fresh.stock,100);assert.equal(fresh.me.debt,0)
+  const {suggestRecoveryStage}=await import('../first-harvest.mjs')
+  const plot=suggestRecoveryStage(fresh)
+  assert.equal(plot.type,'farm')
+  const build=await send(a,{action:'build',type:'farm',cells:[plot.cell]})
+  assert(!build.error)
+  clock+=30000
+  const other=await send(b);assert.equal(other.structures[plot.cell].type,'farm');assert(other.structures[plot.cell].output>0)
+  assert.equal(db.prepare('SELECT data FROM rooms WHERE id=?').get(old).data,'old-world')
  }finally{Date.now=real;db.close()}
 })
