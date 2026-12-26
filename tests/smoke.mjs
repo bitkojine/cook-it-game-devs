@@ -58,6 +58,13 @@ try {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
    }
    await zoom(false);await page.waitForFunction(()=>document.querySelector('main').classList.contains('planet-view'))
+   // Beginners can reach the globe by gesture alone, without an unlocked Planet button.
+   const orbitalScale=name==='portrait'?'1000 km':'500 km'
+   for(let i=0;i<12&&(await page.locator('#scale-label').textContent())!==orbitalScale;i++){
+    const scale=await page.locator('#scale-label').textContent();await zoom(false)
+    await page.waitForFunction(s=>document.querySelector('#scale-label').textContent!==s,scale,{timeout:30000})
+   }
+   assert.equal(await page.locator('#scale-label').textContent(),orbitalScale,'Must reach full-planet scale by actual gestures')
    const verifyNative=async()=>{const v=await page.evaluate(()=>({w:document.querySelector('#map').width,h:document.querySelector('#map').height,cw:document.querySelector('#map').clientWidth,ch:document.querySelector('#map').clientHeight,dpr:devicePixelRatio}));assert.equal(v.w,Math.floor(v.cw*v.dpr));assert.equal(v.h,Math.floor(v.ch*v.dpr))}
    for(let i=0;i<9;i++){
     const scale=await page.locator('#scale-label').textContent();scales.push(scale);console.log(name+': zoom step '+i+' '+scale);await verifyNative()
