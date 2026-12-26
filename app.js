@@ -24,6 +24,7 @@ try{view=makeView(canvas)}catch(e){fatal('RENDERER_INIT','Unable to initialize t
 canvas.addEventListener('webglcontextlost',()=>fatal('RENDERER_LOST','The browser lost the graphics context. Reload to reconnect to the shared factory.'))
 let state,stamp=0,mode='inspect',cat='Food',marks=[],inspect,drag,waiting=false,online=false,toastTimer,dialog='',lastFleet
 const categories={Farm:['farm','garden'],Process:['grill','mill','oven','garage'],Route:['belt','road','remove'],Storage:['storage','port']}
+const categoryLabels={Farm:'Grow',Process:'Cook',Route:'Connect',Storage:'Store'}
 const occupied=k=>state?.structures[k]||state?.belts.find(l=>l.path.slice(1,-1).includes(k))
 const names={inspect:'Inspect',remove:'Salvage'}
 const text=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
@@ -38,7 +39,7 @@ function choose(k){
 }
 function tabs(name){
  cat=name
- for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.textContent===name)
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.id===name)
  $('slots').replaceChildren()
  for(const k of categories[cat]){
   const el=document.createElement('button');el.id=k
@@ -48,11 +49,11 @@ function tabs(name){
  choose(categories[cat][0])
 }
 for(const name of Object.keys(categories)){
- const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+'<span>'+name+'</span>';b.onclick=()=>tabs(name);$('tabs').append(b)
+ const b=document.createElement('button');b.id=name;b.innerHTML=icon(({Farm:'farm',Process:'oven',Route:'belt',Storage:'storage'})[name])+'<span>'+categoryLabels[name]+'</span>';b.onclick=()=>tabs(name);$('tabs').append(b)
 }
 
-let operator,session=0,landingTimer,resuming=false,harvestGuide=false
-try{operator=localStorage.getItem('mm.operator');harvestGuide=localStorage.getItem('mm.harvestHints')==='on'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
+let operator,session=0,landingTimer,resuming=false,harvestGuide=false,harvestChoice=null
+try{operator=localStorage.getItem('mm.operator');harvestChoice=localStorage.getItem('mm.harvestHints');harvestGuide=harvestChoice==='on'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
 let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
@@ -165,15 +166,15 @@ function getHarvestPlan(s){
  }
  return harvestPlan
 }
-function showHarvest(s){
+function showHarvest(s,invitation=false){
  const p=getHarvestPlan(s)
- action(p.title,p.detail)
+ action(invitation?'Make your first delivery':p.title,invitation&&p.kind==='grill'?'Build a grill to turn buns and tomatoes into burgers.':p.detail)
  $('skip-harvest').hidden=false
  $('quick').hidden=false;text('quick',p.button)
  $('quick').disabled=!online&&Object.hasOwn(types,p.kind)
 }
 function setHarvestGuide(active){
- harvestGuide=active
+ harvestGuide=active;harvestChoice=active?'on':'off'
  try{localStorage.setItem('mm.harvestHints',active?'on':'off')}catch{notify('Unable to save guide preference on this device.')}
  update()
 }
@@ -202,7 +203,7 @@ function update(){
  }else if(mode!=='inspect'){
   const bill=types[mode].cost*Math.max(1,marks.length-Number(mode==='belt'))
   const error=k?checkPlan(s,{action:'build',type:mode,cells:marks}).error:''
-  const hint=mode==='belt'?'Drag from a producing machine to its matching input.':mode==='road'?'Drag across free land to draw roads.':'Tap your preferred plot to preview the building.'
+  const hint=mode==='belt'?'Drag from a machine that produces food to one that needs it.':mode==='road'?'Drag across free land to draw roads.':types[mode].desc+' Tap an empty plot.'
   const selected=mode==='belt'||mode==='road'?marks.length+' tiles · '+(mode==='belt'?'one-way cargo':'two-way path'):(terrain[k]?.rich?'Rich soil':'Grassland')+' · Ready to build'
   action(types[mode].label+' · '+bill+' of '+s.stock+' alloy',!online?'Offline · placement paused':!k?hint:error||selected,'Place',!online||!k||!!error)
  }else if(inspect){
@@ -215,10 +216,11 @@ function update(){
   else if(b){
    const spec=types[b.type]
    const detail=spec.second?'Buns '+b.input+' + tomatoes '+b.second+' → burgers '+b.output:spec.output?[(spec.input?spec.input+' '+b.input+'/4':'Harvest'),spec.output+' '+b.output+'/'+capacity(b.type)].join(' → ')+' · '+(b.output===capacity(b.type)?'Full':spec.input&&!b.input?'Waiting':'Cycle '+b.progress+'/'+Math.ceil(duration(inspect,b.type))+'s'):b.type==='port'?s.delivered+' burgers ready for pickup':spec.desc
-   action(spec.label+' · '+inspect,detail,'Salvage')
+   action(spec.label,detail===spec.desc?detail:spec.desc+' · '+detail,'Salvage')
   }else if(occupied(inspect))action("Conveyor","Carries cargo every two seconds per tile.","Salvage")
   else action((v.rich?'Rich soil':'Grassland')+' · '+inspect,v.h+' m elevation · '+(v.rich?'Fast harvest':'Standard harvest'))
  }else if(harvestGuide)showHarvest(s)
+ else if(harvestChoice===null&&!s.signed&&s.firstHarvest?.status!=='delivered')showHarvest(s,true)
  else action('','')
  if($('panel').open)dialogContent()
 }
@@ -293,8 +295,11 @@ $('sign').onclick=()=>sign('standard',state.offer)
 $('rush').onclick=()=>sign('rush',state.rush.goal)
 $('close').onclick=()=>$('panel').close()
 $('quick').onclick=()=>{
- if(!harvestGuide)return
  if(!state||mode!=='inspect'||inspect)return
+ if(!harvestGuide){
+  if(harvestChoice!==null)return
+  setHarvestGuide(true)
+ }
  const p=getHarvestPlan(state)
  if(p.kind==='fleet'){endHarvest();open('Fleet');return}
  if(p.kind==='inspectFleet'){open('Fleet');return}
