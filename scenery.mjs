@@ -1,7 +1,6 @@
 import {anchor,sample} from './surface.js'
 import {terrain,dirs} from './world.mjs'
 export function seeded(seed){return ()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}}
-const crateSites=new Set(['-1,2','2,-3','-2,2','2,2','3,-1','0,3','3,1','-2,-1','-2,4'])
 const cache=new Map()
 // One source for rendered prop meshes and physical navigation clearance.
 export function scenery(t){
@@ -9,17 +8,7 @@ export function scenery(t){
  if(cache.has(t.k))return cache.get(t.k)
  const {x,z,h,forest,k}=t,rr=seeded(Math.round(x*13+z*541+170000)),parts=[]
  const box=(tint,a,y,b,w,height,d,yaw=0,roll=0,solid=false)=>parts.push({tint,x:x+a,y:h+y,z:z+b,w,h:height,d,yaw,roll,solid})
- if(crateSites.has(k)){
-  for(let i=0;i<3;i++){
-   const [a,b]=anchor(x,z,1.36*(i%2)-1.4,i>1?-.7:.7,h)
-   box(0xc87829,a,.61,b,1.31,1.22,1.28,0,0,true)
-   for(const d of [-.49,.49])box(0xffbf57,a+d,.62,b,.14,1.3,1.34)
-   box(0xfff6d8,a,.81,b+.65,.46,.29,.04)
-  }
-  const [a,b]=anchor(x,z,1.7,1.53,h)
-  box(0x284859,a,1.5,b,.2,3,.2,0,0,true);box(0xffbe35,a,3.05,b,.57,.84,.57)
-  box(0xfff6d8,a,3.07,b,.62,.48,.62);box(0x284859,a,3.59,b,.71,.24,.71)
- }else if(forest){
+ if(forest){
   const trunks=[]
   for(let i=0;i<4;i++){
    const [a,b]=anchor(x,z,rr()*4-2,rr()*4-2,h),size=.58+rr()*.55

@@ -1,6 +1,6 @@
 import {serveTerrain} from './mars/terrain-delivery.mjs'
-import {create,command,advance,quota,reserved,rushOffer} from './sim.mjs'
-const key='mm:green-mars:district-1'
+import {createEmptyWorld,command,advance,quota,reserved,rushOffer} from './sim.mjs'
+const key='mm:green-mars:district-2'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
 // Continue from a committed checkpoint even if the initiating browser leaves.
@@ -33,7 +33,7 @@ export default {async fetch(req,env,ctx){
  const sql=(q,...args)=>env.DB.prepare(q).bind(...args)
  for(let i=0;i<6;i++){
   const row=await sql('SELECT rev,data FROM rooms WHERE id=?',key).first()
-  const now=Date.now(),s=row?JSON.parse(row.data):create(now)
+  const now=Date.now(),s=row?JSON.parse(row.data):createEmptyWorld(now)
   const start=s.now
   // Preserve the existing work cap for large districts. A starter line
   // can process an hour per request. Fixed points cost no extra ticks.

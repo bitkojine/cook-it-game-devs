@@ -53,7 +53,7 @@ for(const name of Object.keys(categories)){
 }
 
 let operator,session=0,landingTimer,resuming=false,harvestGuide=false,harvestChoice=null
-try{operator=localStorage.getItem('mm.operator');harvestChoice=localStorage.getItem('mm.harvestHints');harvestGuide=harvestChoice==='on'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
+try{operator=localStorage.getItem('mm.operator.v2');harvestChoice=localStorage.getItem('mm.harvestHints.v2');harvestGuide=harvestChoice==='on'}catch{fatal('STORAGE','Allow site storage and reload to keep your operator.')}
 let mainMenu=true,entering=false,descending=false,renderReady=false
 const main=document.querySelector('main'),play=$('play')
 function opening(){
@@ -70,7 +70,7 @@ play.onclick=async()=>{
  if(!mainMenu||entering||!renderReady)return
  resuming=!!operator
  if(!operator){
-  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator',id);operator=id}
+  try{const id=crypto.randomUUID();localStorage.setItem('mm.operator.v2',id);operator=id}
   catch{fatal('STORAGE','Allow site storage and reload to keep your operator.');return}
  }
  entering=true;online=false;touches.clear();drag=null;play.disabled=true;text('play','Connecting…')
@@ -155,10 +155,15 @@ function getHarvestPlan(s){
   else if(status==='queued'||status==='connected')harvestPlan={title:status==='queued'?'Crew building your route':'Your conveyor is running',detail:status==='queued'?'Watch a robot connect the tiles you selected.':'Watch for the first cargo to reach its destination.',button:'Follow',kind:'follow',cells:p.path}
   else{
    const recovery=suggestRecoveryStage(s),route=!recovery&&suggestFirstRoute(s)
+   const wheat=Object.entries(s.structures).find(([,b])=>b.type==='farm'&&!b.removing)
+   if(recovery?.type==='mill'&&wheat&&!wheat[1].output&&!s.plans.some(p=>p.type==='mill')){
+    harvestPlan={title:'Watch your first harvest',detail:'The wheat will grow on its own. Your robots will take care of it.',kind:'wait',cells:[wheat[0]]}
+    return harvestPlan
+   }
    if(recovery){
     const type=recovery.type,label=types[type].label,grill=type==='grill'
-    if(recovery.queued)harvestPlan={title:grill?'The grill is being built':label+' is being built',detail:'When the crew finishes, we can restore the next part of the food chain.',button:'Follow',kind:'follow',cells:[recovery.queued]}
-    else if(recovery.cell)harvestPlan={title:grill?'Your first harvest':'Restore the food chain',detail:grill?'Buns and tomatoes need a grill. Preview a useful plot, then place it.':label+' is missing. '+types[type].desc+' Preview a useful plot, then place it.',button:grill?'Plan grill':'Plan '+label.toLowerCase(),kind:type,cells:[recovery.cell]}
+    if(recovery.queued)harvestPlan={title:label+' is being built',detail:'Watch your robots do the work.',kind:'wait',cells:[recovery.queued]}
+    else if(recovery.cell)harvestPlan={title:({farm:'Plant your first wheat',mill:'Turn wheat into flour',oven:'Bake some bread',garden:'Grow tomatoes',grill:'Make burgers',port:'Ship your food'})[type],detail:({farm:'Start with a small wheat field.',mill:'Your robots carry wheat to the mill.',oven:'The oven turns flour into buns.',garden:'Burgers need tomatoes as well as bread.',grill:'Combine buns and tomatoes into burgers.',port:'Send the burgers out to the fleet.'})[type],button:({farm:'Plant wheat',mill:'Build mill',oven:'Build oven',garden:'Plant tomatoes',grill:'Build grill',port:'Build spaceport'})[type],kind:type,cells:[recovery.cell]}
     else harvestPlan={title:'Restore the food chain',detail:s.stock<types[type].cost?'Not enough alloy for '+label+'. Salvage a building or conveyor to recover alloy.':'No reachable vacant site for '+label+'. Inspect the factory before building.',button:'Fleet',kind:'inspectFleet'}
    }else if(route)harvestPlan={title:status==='lost'?'Build a new route':'Your first conveyor',detail:name(route.cells[0])+' → '+name(route.cells.at(-1))+'. Preview the route, then place it to deliver real cargo.',button:'Plan route',kind:'belt',cells:route.cells}
    else harvestPlan={title:'Your first delivery',detail:'Find a free output and an input that needs supplies. Check Fleet for the current bottleneck.',button:'Fleet',kind:'inspectFleet'}
@@ -168,20 +173,21 @@ function getHarvestPlan(s){
 }
 function showHarvest(s,invitation=false){
  const p=getHarvestPlan(s)
- action(invitation?'Make your first delivery':p.title,invitation&&p.kind==='grill'?'Build a grill to turn buns and tomatoes into burgers.':p.detail)
+ action(p.title,p.detail)
  $('skip-harvest').hidden=false
- $('quick').hidden=false;text('quick',p.button)
+ $('quick').hidden=!p.button;text('quick',p.button||'')
  $('quick').disabled=!online&&Object.hasOwn(types,p.kind)
 }
 function setHarvestGuide(active){
  harvestGuide=active;harvestChoice=active?'on':'off'
- try{localStorage.setItem('mm.harvestHints',active?'on':'off')}catch{notify('Unable to save guide preference on this device.')}
+ try{localStorage.setItem('mm.harvestHints.v2',active?'on':'off')}catch{notify('Unable to save guide preference on this device.')}
  update()
 }
 function endHarvest(){setHarvestGuide(false)}
 function update(){
  if(!state)return
  const s=state
+ main.classList.toggle('discovery',harvestChoice!=='off'&&!s.signed&&s.firstHarvest?.status!=='delivered')
  for(const item of ['wheat','tomato','burger']){
   text(item,Object.values(s.structures).reduce((sum,b)=>sum+(types[b.type].output===item?b.output:0),item==='burger'?s.delivered:0))
  }
@@ -205,7 +211,7 @@ function update(){
   const error=k?checkPlan(s,{action:'build',type:mode,cells:marks}).error:''
   const hint=mode==='belt'?'Drag from a machine that produces food to one that needs it.':mode==='road'?'Drag across free land to draw roads.':types[mode].desc+' Tap an empty plot.'
   const selected=mode==='belt'||mode==='road'?marks.length+' tiles · '+(mode==='belt'?'one-way cargo':'two-way path'):(terrain[k]?.rich?'Rich soil':'Grassland')+' · Ready to build'
-  action(types[mode].label+' · '+bill+' of '+s.stock+' alloy',!online?'Offline · placement paused':!k?hint:error||selected,'Place',!online||!k||!!error)
+  action(main.classList.contains('discovery')?types[mode].label:types[mode].label+' · '+bill+' of '+s.stock+' alloy',!online?'Offline · placement paused':!k?hint:error||selected,'Place',!online||!k||!!error)
  }else if(inspect){
   const b=s.structures[inspect],v=terrain[inspect],plan=planAt(s,inspect)
   if(plan){
@@ -312,6 +318,7 @@ $('quick').onclick=()=>{
  marks=[...p.cells];view.home(marks[Math.floor(marks.length/2)]);update()
 }
 $('skip-harvest').onclick=endHarvest
+$('more').onclick=()=>{choose('inspect');endHarvest()}
 $('east').onclick=()=>{view.home('10,-2');$('panel').close()}
 $('center').onclick=()=>view.home()
 $('planet').onclick=()=>{choose('inspect');view.showPlanet()}
@@ -465,7 +472,7 @@ function frame(ms){
   }
   if(ms-last>200){last=ms;update()}
   const focus=marks[0]||inspect
-  const flag=mode==='belt'?null:focus||((mode==='farm'||(!state.sent&&!state.plans.length&&mode==='inspect'))&&!Object.values(state.structures).some(b=>b.type==='farm')?'-2,0':null)
+  const flag=mode==='belt'?null:focus
   $('flag').hidden=firstPerson||global||!flag
   if(flag&&!firstPerson&&!global){
    const [x,y]=view.screen(flag,state.structures[flag]||mode==='grill'?6.4:1.7)

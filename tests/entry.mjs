@@ -49,7 +49,7 @@ try{
    const before=await p.evaluate(()=>window.draws),t=Date.now()
    statuses.length=0
    await play.click()
-   await p.locator('#flight').waitFor({state:'visible'})
+   await p.locator('#return-menu').waitFor({state:'visible'})
    await p.waitForFunction(n=>window.draws>n&&!document.querySelector('main').matches('.planet-view,.landing,.main-menu'),before)
    assert(statuses.includes(200))
    const elapsed=Date.now()-t
