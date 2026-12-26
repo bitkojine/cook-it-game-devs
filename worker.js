@@ -1,5 +1,6 @@
 import {serveTerrain} from './mars/terrain-delivery.mjs'
 import {createEmptyWorld,command,advance,quota,reserved,rushOffer} from './sim.mjs'
+import {experience} from './progression.mjs'
 const key='mm:green-mars:district-2'
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
@@ -52,12 +53,12 @@ export default {async fetch(req,env,ctx){
    if(ctx?.waitUntil)ctx.waitUntil(continueReplay(sql,s,row.rev+1,now,budget))
    return json({catching:true,remaining:Math.floor(now/1000)-s.now,background:!!ctx?.waitUntil},202)
   }
-  const {book,contracts,harvest,harvestActive,...world}=s
+  const {book,contracts,harvest,harvestActive,experience:xpLedger,buildCredits,...world}=s
   const mine=contracts.find(c=>c.id===id)
   const ahead=contracts.slice(0,mine?contracts.indexOf(mine):contracts.length).reduce((n,c)=>n+reserved(s,c),0)
   const order=mine&&book.contracts[mine.key]
   const signed=order&&{rush:!!mine.rush,deadline:order.deadline/1000,status:order.status,filled:order.delivered,extra:mine.extra,reward:order.reward,miss:order.advance+order.penalty}
-  return json({...world,serverTime:now,error,firstHarvest:harvest?.[id]||null,signed,rush:mine?null:rushOffer(s,id),offer:quota(s,id),me:book.operators[id]||{debt:0,credit:10},pledge:mine?.goal||0,ahead})
+  return json({...world,serverTime:now,error,progression:experience(s,id),firstHarvest:harvest?.[id]||null,signed,rush:mine?null:rushOffer(s,id),offer:quota(s,id),me:book.operators[id]||{debt:0,credit:10},pledge:mine?.goal||0,ahead})
  }
  return json({},503)
 }}

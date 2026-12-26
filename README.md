@@ -6,11 +6,11 @@ Build a burger factory in a shared district on green Mars. Robots haul ingredien
 
 ## First flight
 
-1. Drag to pan, pinch to zoom, and twist two fingers to rotate. Pinch out to see the entire planet, or tap Planet to jump to the globe. Center returns to the factory and resets the map orientation. Desktop players can use the mouse wheel. Tap Explore to enter first-person mode: hold the directional pad and drag the world to look on touchscreens, or use WASD and mouse on desktop. Return to map restores the earlier view.
-2. Tap **Process → Grill** if there isn't a grill yet. Pick a free plot near the oven and tomato beds, then tap **Place**. The preview explains blocked placement before you send an order.
-3. Watch wheat move through the mill and oven. Robots deliver buns and tomatoes to the grill, then haul burgers to a spaceport. Tap a machine to inspect its buffers.
-4. Tap the objective to inspect cargo allocation and the live food-chain report, then sign a personal order before launch. The report identifies missing, starved or backed-up stages and can focus the affected building; it is a snapshot, not a prediction. The fleet leaves every three minutes. Orders fill in signing order and missed contracts add debt to the signer.
-5. Drag **Route → Conveyor** between compatible machines to free up robots. Roads reduce travel time.
+1. Start at level 1 with one task: plant your first wheat. Pick a hex and confirm the construction preview. Workers build and harvest it automatically.
+2. Follow the next useful action as you discover milling, baking, tomatoes, grilling, the spaceport and six-way conveyors. Complete real construction and deliveries to earn XP; every 20 XP unlocks the next level.
+3. Tools appear gradually: farming and salvage, processing, routing, fleet orders, storage and roads, then garage and the detailed fleet report. There is no shortcut that exposes every control at once. Your own XP persists independently of the shared factory.
+4. Drag to pan, pinch to zoom, and twist two fingers to rotate. Pinch out for the globe; Center returns to the factory. Once unlocked, Explore lets you walk in first person with on-screen controls or WASD and mouse on desktop.
+5. After your first cargo delivery, accept a fleet order. Orders fill in signing order and missed contracts add debt to the signer.
 
 The world has two playable valleys. The camera streams surrounding scenery beyond the buildable district. The orbit view supports panning, rotating and zooming across the entire real-scale Mars globe. Building and walking remain limited to the two playable valleys; the gold marker locates the factory district. The globe is generated from the same world coordinates and progressively refined at each zoom level.
 
