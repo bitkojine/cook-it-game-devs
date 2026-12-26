@@ -11,24 +11,25 @@ async function world(id,op){
  assert.equal(r.status,200);const s=await r.json();assert(!s.error,s.error);return s
 }
 async function until(fn,timeout=100000){const end=Date.now()+timeout;while(Date.now()<end){const s=await fn();if(s)return s;await delay(400)}throw Error('World state condition timed out')}
-const start=await world(victim,{action:'pledge'}),initial=Object.keys(start.structures)
-assert.equal(initial.length,9)
+await world(victim,{action:'build',type:'farm',cells:['0,1']})
+const start=await until(async()=>{const s=await world(victim);return s.structures['0,1']?s:null}),initial=Object.keys(start.structures)
+assert.equal(initial.length,1)
 // Real player commands; not a state overwrite or admin reset.
 for(const k of initial)await world(griefer,{action:'remove',cells:[k]})
 const cleared=await until(async()=>{const s=await world(griefer);return !Object.keys(s.structures).length&&!s.belts.length?s:null})
-assert.equal(cleared.workers.length,3);assert.equal(cleared.stock,133)
-console.log('Griefer dismantled',initial.length,'sites and 2 conveyors; survivor bots',cleared.workers.length,'alloy',cleared.stock)
+assert.equal(cleared.workers.length,3);assert.equal(cleared.stock,100)
+console.log('Griefer dismantled',initial.length,'sites; survivor bots',cleared.workers.length,'alloy',cleared.stock)
 const browser=await chromium.launch({executablePath:process.env.MUNCH_CHROMIUM_PATH,args:['--use-gl=angle','--in-process-gpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
 const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true})
 const errors=[],ops=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/world')ops.push(r.postDataJSON())})
 async function shot(name){if(!process.env.MUNCH_SMOKE_SCREENSHOTS)return;await mkdir(process.env.MUNCH_SMOKE_SCREENSHOTS,{recursive:true});await p.screenshot({path:process.env.MUNCH_SMOKE_SCREENSHOTS+'/'+name+'.png'})}
 try{
- await p.goto(origin.href);await p.locator('#play:enabled').waitFor({timeout:32000});await p.locator('#play').click();await p.locator('#flight').waitFor({state:'visible',timeout:15000})
+ await p.goto(origin.href);await p.locator('#play:enabled').waitFor({timeout:32000});await p.locator('#play').click();await p.locator('#actions').waitFor({state:'visible',timeout:15000})
  const quick=p.locator('#quick'),place=p.locator('#ok'),mode=p.locator('#mode')
- await mode.filter({hasText:'Make your first delivery'}).waitFor();assert(await p.locator('#panel').isHidden())
- const ready=Date.now();await quick.filter({hasText:'Plan wheat'}).waitFor({timeout:15000});await shot('01-ruined-factory')
- for(const [type,label] of [['farm','wheat'],['mill','mill'],['oven','oven'],['garden','tomatoes'],['grill','grill'],['port','spaceport']]){
-  await quick.filter({hasText:'Plan '+label}).waitFor({timeout:90000});await quick.click();await place.filter({hasText:'Place'}).waitFor();assert(await place.isEnabled());await place.click()
+ await mode.filter({hasText:'Plant your first wheat'}).waitFor();assert(await p.locator('#panel').isHidden())
+ const ready=Date.now();await quick.filter({hasText:'Plant wheat'}).waitFor({timeout:15000});await shot('01-ruined-factory')
+ for(const [type,label] of [['farm','Plant wheat'],['mill','Build mill'],['oven','Build oven'],['garden','Plant tomatoes'],['grill','Build grill'],['port','Build spaceport']]){
+  await quick.filter({hasText:label}).waitFor({timeout:90000});await quick.click();await place.filter({hasText:'Place'}).waitFor();assert(await place.isEnabled());await place.click()
   await until(async()=>{const s=await world(griefer);return Object.values(s.structures).some(b=>b.type===type&&!b.removing)})
   console.log('New operator rebuilt',type,Date.now()-ready+'ms')
  }
