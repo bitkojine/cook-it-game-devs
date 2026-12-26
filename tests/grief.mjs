@@ -25,7 +25,7 @@ async function shot(name){if(!process.env.MUNCH_SMOKE_SCREENSHOTS)return;await m
 try{
  await p.goto(origin.href);await p.locator('#play:enabled').waitFor({timeout:32000});await p.locator('#play').click();await p.locator('#flight').waitFor({state:'visible',timeout:15000})
  const quick=p.locator('#quick'),place=p.locator('#ok'),mode=p.locator('#mode')
- assert(await p.locator('#actions').isHidden());await p.locator('#menu').click();await p.locator('#start-harvest').click()
+ await mode.filter({hasText:'Make your first delivery'}).waitFor();assert(await p.locator('#panel').isHidden())
  const ready=Date.now();await quick.filter({hasText:'Plan wheat'}).waitFor({timeout:15000});await shot('01-ruined-factory')
  for(const [type,label] of [['farm','wheat'],['mill','mill'],['oven','oven'],['garden','tomatoes'],['grill','grill'],['port','spaceport']]){
   await quick.filter({hasText:'Plan '+label}).waitFor({timeout:90000});await quick.click();await place.filter({hasText:'Place'}).waitFor();assert(await place.isEnabled());await place.click()
