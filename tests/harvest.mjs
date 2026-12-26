@@ -15,27 +15,30 @@ async function snapshot(name){if(!process.env.MUNCH_SMOKE_SCREENSHOTS)return;awa
 try{
  await p.goto(origin.href);await p.locator('#play:enabled').waitFor({timeout:32000});await p.locator('#play').click()
  await mode.filter({hasText:'Plant your first wheat'}).waitFor()
- const hidden=async()=>{for(const id of ['flight','resources','bar','menu','explore','planet'])assert(await p.locator('#'+id).isHidden(),id+' must not overwhelm a beginner')}
- await hidden();assert(await p.locator('#panel').isHidden())
+ const hidden=async()=>{for(const id of ['flight','resources','bar','menu','explore','planet','Storage'])assert(await p.locator('#'+id).isHidden(),id+' must not overwhelm a beginner')}
+ await hidden();assert.equal(await p.locator('#more').count(),0);assert.equal(await p.locator('#level-label').textContent(),'LVL 1');assert(await p.locator('#panel').isHidden())
  await snapshot('clean-slate')
  const start=Date.now()
  await quick.filter({hasText:'Plant wheat'}).click();assert(await place.isEnabled());assert.equal(ops.length,0);await snapshot('plant-preview')
  await p.locator('#cancel').click();await quick.filter({hasText:'Plant wheat'}).click();await place.click()
  await mode.filter({hasText:/Wheat is being built|Watch your first harvest|Turn wheat into flour/}).waitFor()
- await quick.filter({hasText:'Build mill'}).waitFor({timeout:35000});await hidden();await snapshot('first-harvest')
+ await quick.filter({hasText:'Build mill'}).waitFor({timeout:35000});await hidden();assert.equal(await p.locator('#xp-label').textContent(),'10 XP');await snapshot('first-harvest')
  const first=Date.now()-start
  assert.equal(ops.length,1);assert.equal(ops[0].type,'farm')
  // The UI reveals only a single useful step at a time; all operations are real.
  for(const [type,label] of [['mill','Build mill'],['oven','Build oven'],['garden','Plant tomatoes'],['grill','Build grill'],['port','Build spaceport']]){
   await quick.filter({hasText:label}).waitFor({timeout:60000})
   await quick.click();assert(await place.isEnabled());await place.click()
+  const expected={mill:'LVL 2',oven:'LVL 2',garden:'LVL 3',grill:'LVL 3',port:'LVL 4'}[type]
+  await p.locator('#level-label').filter({hasText:expected}).waitFor()
+  assert(await p.locator('#flight').isHidden());assert(await p.locator('#Storage').isHidden())
  }
  await quick.filter({hasText:'Plan route'}).waitFor({timeout:90000});await quick.click();assert(await place.isEnabled());await place.click()
  await mode.filter({hasText:'First delivery!'}).waitFor({timeout:120000})
  assert.deepEqual(ops.map(x=>x.type),['farm','mill','oven','garden','grill','port','belt']);assert.equal(ops.at(-1).firstHarvest,true)
  await snapshot('first-delivery')
- await quick.filter({hasText:'Fleet orders'}).click();await p.locator('#panel[open]').waitFor();await p.locator('#close').click()
- assert(await p.locator('#flight').isVisible());assert(await p.locator('#bar').isVisible())
+ await quick.filter({hasText:'Fleet orders'}).click();await p.locator('#panel[open]').waitFor();assert(await p.locator('.chain').isHidden());assert(await p.locator('#rush').isHidden());await p.locator('#close').click()
+ assert(await p.locator('#flight').isVisible());assert(await p.locator('#bar').isVisible());assert.equal(await p.locator('#level-label').textContent(),'LVL 5');assert.equal(await p.locator('#xp-label').textContent(),'90 XP');assert(await p.locator('#menu').isHidden());assert(await p.locator('#slots').isHidden())
  await p.reload();await p.locator('#play:enabled').waitFor({timeout:32000});await p.locator('#play').click();await p.locator('#flight').waitFor({state:'visible',timeout:15000})
  assert(await p.locator('#game-fatal').isHidden());assert.deepEqual(errors,[])
  console.log('PASS',portrait?'portrait':'desktop','first crop',first+'ms','first actual delivery',(Date.now()-start)+'ms','seven real build commands, no artificial cargo and progress persisted')
