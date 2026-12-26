@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {position,greatCircleDistance} from '../mars/planet.mjs'
 import {planetCamera,maxMetresPerPixel,minMetresPerPixel,dot} from '../planet-camera.js'
-import {descentCamera,DESCENT_MS} from '../flight-camera.js'
+import {flightCamera,descentCamera,DESCENT_MS} from '../flight-camera.js'
 const w=390,h=844,home=position(8,40)
 test('cinematic approach starts at the whole planet and ends on the real factory location',()=>{
  const start=planetCamera(position(18.65,226.2),.7,maxMetresPerPixel(w,h))
@@ -35,4 +35,18 @@ test('landing from the centered globe zooms immediately to the playable district
   assert(Math.abs(at(DESCENT_MS).mpp-target)<1e-9)
   assert(Math.abs(at(14000).mpp-target)<1e-9)
  }
+})
+
+test('close-up flights pull back and carry heading smoothly across the pole',()=>{
+ const start=planetCamera(position(60,0),.7,.1),end=planetCamera(position(60,180),-.2,.2)
+ let prev=start
+ for(let i=1;i<=200;i++){
+  const cam=flightCamera(start,end,w,h,i/200)
+  assert.ok(dot(prev.right,cam.right)>.995)
+  assert.ok(Math.abs(dot(cam.right,cam.up))<1e-10)
+  assert.ok(Math.abs(Math.hypot(...cam.down)-1)<1e-10)
+  if(i===100)assert.ok(cam.mpp>8000)
+  prev=cam
+ }
+ assert.equal(prev,end)
 })

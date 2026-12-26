@@ -443,7 +443,11 @@ canvas.onpointerup=e=>{
 }
 canvas.onpointercancel=e=>{if(lookDrag?.id===e.pointerId)lookDrag=null;if(touches.has(e.pointerId)){touches.end(e.pointerId);drag=null}}
 canvas.onlostpointercapture=canvas.onpointercancel
-canvas.onwheel=e=>{e.preventDefault();view.pan(0,0,Math.exp(-e.deltaY*.001))}
+canvas.onwheel=e=>{
+ e.preventDefault()
+ const r=canvas.getBoundingClientRect(),unit=e.deltaMode===1?16:e.deltaMode===2?r.height:1
+ view.wheel(e.deltaY*unit,e.clientX-r.left,e.clientY-r.top,e.altKey)
+}
 let last=0,previousFrame=0,renderedFrame=0
 function frame(ms){
  if(firstPerson&&ms-renderedFrame<1000/60-.5){requestAnimationFrame(frame);return}
@@ -463,8 +467,9 @@ function frame(ms){
  }
  if(descending&&!view.advanceDescent(performance.now())){descending=false;main.classList.remove('landing')}
  if(state||mainMenu||descending){
+  view.advanceCamera(performance.now())
   const global=view.isPlanet()
-  document.querySelector('main').classList.toggle('planet-view',global)
+  document.querySelector('main').classList.toggle('planet-view',global&&!view.ascending())
   if(global&&mode!=='inspect')choose('inspect')
   if(global){refreshGeography();const scale=view.planetScale();text('scale-label',scale.label);$('scale-line').style.width=scale.pixels+'px'}
   if(mainMenu||descending){

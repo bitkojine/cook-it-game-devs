@@ -51,10 +51,13 @@ try {
    async function zoom(inward){
     if(!cdp){await page.mouse.wheel(0,inward?-1600:1600);return}
     const cx=map.x+map.width/2,cy=map.y+map.height*.46
-    const points=radius=>[{x:cx-radius,y:cy,id:1},{x:cx+radius,y:cy,id:2}]
+    // Combine a pinch with a small twist on the first orbit step.
+    const points=(radius,turn=0)=>[-1,1].map((sign,i)=>({
+     x:cx+sign*radius*Math.cos(turn),y:cy+sign*radius*Math.sin(turn),id:i+1
+    }))
     const start=inward?20:100,end=inward?100:20
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(start)})
-    for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(start+(end-start)*i/5)})
+    for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(start+(end-start)*i/5,scales.length===1?.06*i:0)})
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
    }
    await zoom(false);await page.waitForFunction(()=>document.querySelector('main').classList.contains('planet-view'))

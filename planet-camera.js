@@ -1,5 +1,5 @@
 import {RADIUS,frame,pan} from './mars/planet.mjs'
-import {mapScale} from './map-camera.js'
+import {mapScale,mapGround} from './map-camera.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const dot=(a,b)=>a.reduce((s,n,i)=>s+n*b[i],0)
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -60,4 +60,25 @@ export function scaleLabel(mpp){
  const distance=mpp*100,power=10**Math.floor(Math.log10(distance)),n=distance/power
  const metres=power*(n>=5?5:n>=2?2:1)
  return {pixels:metres/mpp,label:metres>=1000?metres/1000+' km':metres+' m'}
+}
+
+// District z runs down the game map, whereas north runs up on the globe.
+// Use the factory projection throughout its close-up chart, including the
+// last pinch before switching to the interactive meshes.
+export function districtChart(cam,origin){
+ if(cam.mpp>=18)return null
+ const xy=localOffset(origin,cam.up)
+ if(!xy||Math.hypot(...xy)>=460)return null
+ const {east,north}=frame(cam.up)
+ return {cx:xy[0],cz:xy[1],angle:Math.atan2(-dot(cam.right,north),dot(cam.right,east))}
+}
+
+export function chartGesture(cam,origin,w,h,{dx,dy,factor,turn,x,y}){
+ const chart=districtChart(cam,origin)
+ if(!chart||cam.mpp>=4||Math.hypot(chart.cx,chart.cz)>230)return null
+ const {cx,cz,angle}=chart
+ const mpp=clamp(cam.mpp/factor,minMetresPerPixel(w,h),maxMetresPerPixel(w,h))
+ const [ax,az]=mapGround(cx,cz,angle,1/cam.mpp,w,h,x-dx,y-dy)
+ const [ox,oz]=mapGround(0,0,angle+turn,1/mpp,w,h,x,y)
+ return planetCamera(pan(origin,ax-ox,az-oz),angle+turn,mpp)
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {RADIUS,position,greatCircleDistance,pan} from '../mars/planet.mjs'
-import {planetCamera,planetPoint,planetScreen,planetGesture,localOffset,localPlanetCamera,localReturn,maxMetresPerPixel,minMetresPerPixel,scaleLabel,dot} from '../planet-camera.js'
+import {districtChart,chartGesture,planetCamera,planetPoint,planetScreen,planetGesture,localOffset,localPlanetCamera,localReturn,maxMetresPerPixel,minMetresPerPixel,scaleLabel,dot} from '../planet-camera.js'
 const home=position(8,40),w=390,h=844,near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`)
 test('full Mars fits in portrait with real radius and scale',()=>{
  const max=maxMetresPerPixel(w,h),cam=planetCamera(home,.39,max)
@@ -74,4 +74,16 @@ test('GPU elevation texture preserves signed metres and full MOLA precision',asy
  // across byte boundaries; no banding due to packed low-byte rollover.
  const a=encodeElevation(Int16Array.from([255,256]))
  assert.equal((a[0]+a[4])*128+(a[1]+a[5])/2-32768,255.5)
+})
+
+test('the tilted district chart keeps the same point through a pinch, twist and local handoff',async()=>{
+ const {mapGround,mapScreen}=await import('../map-camera.js')
+ const start=planetCamera(pan(home,12,-16),.2,.35)
+ const g={dx:11,dy:-4,x:235,y:397,factor:2,turn:.3}
+ const point=mapGround(12,-16,.2,1/start.mpp,w,h,g.x-g.dx,g.y-g.dy)
+ const end=chartGesture(start,home,w,h,g)
+ const {cx,cz,angle}=localReturn(end,home,w,h)
+ const [x,y]=mapScreen(cx,cz,angle,1/end.mpp,w,h,...point)
+ near(x,g.x);near(y,g.y);near(angle,.5)
+ assert.equal(districtChart(planetCamera(position(0,0),0,.1),home),null)
 })
