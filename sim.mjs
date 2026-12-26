@@ -47,6 +47,11 @@ export function create(now=Date.now()){
   book:fleet.freshRegion(Math.floor(now/1000)*1000),
   sent:0,contracts:[],log:[],rev:0}
 }
+// The new shared planet starts with land and a small construction crew.
+export function createEmptyWorld(now=Date.now()){
+ const s=create(now)
+ return {...s,structures:{},belts:[],workers:[worker(1,'-1,1'),worker(2,'1,1'),worker(3,'0,0')],next:4,stock:100}
+}
 export function cost(s,a,b){
  return s.structures[b]?.type==='road'?1:2
 }
