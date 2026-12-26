@@ -9,7 +9,7 @@ import {completedBuilds,routeSegments,planStatus} from './build-feedback.mjs'
 import {buildingModel} from './building-model.mjs'
 import {visible,sample,top} from './surface.js'
 import {makePlanetOverview} from './planet-overview.js'
-import {LOCAL_MIN,minMetresPerPixel,localPlanetCamera,planetCamera,planetScreen,planetGesture,localReturn,maxMetresPerPixel,scaleLabel} from './planet-camera.js'
+import {chartGesture,LOCAL_MIN,minMetresPerPixel,localPlanetCamera,planetCamera,planetScreen,planetGesture,localReturn,maxMetresPerPixel,scaleLabel} from './planet-camera.js'
 import {position as marsPosition} from './mars/planet.mjs'
 import {coordinates,elevation,MOLA_GRID_METRES} from './mars/mola.mjs'
 import {landmarks} from './mars/landmarks.mjs'
@@ -157,7 +157,7 @@ export function makeView(canvas){
   stopMotion()
   if(reducedMotion.matches){planet=landing?null:end;return}
   if(!planet)planet={...localPlanetCamera(origin,cx,cz,angle,w,h),mpp:1/scale}
-  flight={start:planet,end,landing,ms:performance.now()}
+  flight={start:planet,end,landing,ascending:!landing&&end.mpp===maxMetresPerPixel(w,h),ms:performance.now()}
  }
  function showPlanet(){
   if(walking)return
@@ -223,7 +223,9 @@ export function makeView(canvas){
  function focusLandmark(i){
   if(walking||menuMode||descent||!landmarks[i])return
   const l=landmarks[i]
-  fly(planetCamera(marsPosition(l.lat,l.lon),0,l.km*1000/Math.min(w,h)))
+  const end=planetCamera(marsPosition(l.lat,l.lon),0,l.km*1000/Math.min(w,h))
+  overview.update(end,w,h)
+  fly(end)
  }
  function planetDetails(){
   if(!planet)return null
@@ -233,7 +235,8 @@ export function makeView(canvas){
  }
  function planetMove(dx,dy,factor,turn,x,y){
   const extra=factor*minMetresPerPixel(w,h)/planet.mpp
-  planet=planetGesture(planet,w,h,{dx,dy,factor,turn,x,y})
+  const input={dx,dy,factor,turn,x,y}
+  planet=(!menuMode&&chartGesture(planet,origin,w,h,input))||planetGesture(planet,w,h,input)
   if(factor<=1||menuMode||descent)return
   const local=localReturn(planet,origin,w,h)
   if(!local)return
@@ -247,13 +250,22 @@ export function makeView(canvas){
   if(menuMode)factor=1
   if(walking)return
   if(planet){planetMove(dx,dy,factor,turn,x,y);return}
-  if(zoom*factor<LOCAL_MIN){planet=localPlanetCamera(origin,cx,cz,angle,w,h);planetMove(dx,dy,zoom*factor/LOCAL_MIN,turn,x,y);return}
+  const rest=zoom*factor/LOCAL_MIN
+  if(zoom===LOCAL_MIN&&rest<1){
+   planet=localPlanetCamera(origin,cx,cz,angle,w,h)
+   planetMove(dx,dy,rest,turn,x,y);return
+  }
   // Anchor the local terrain surface under the midpoint. The fixed number
   // of samples avoids a costly scene raycast while rotating.
   let height=0
   for(let i=0;i<4;i++){const [gx,gz]=mapGround(cx,cz,angle,scale,w,h,x-dx,y-dy,height);height=top(sample(gx,gz))}
   const next=mapGesture({cx,cz,angle,zoom,w,h},{dx,dy,factor,turn,x,y,height})
   ;({cx,cz,angle,zoom}=next);updateCam()
+  // The local projection already consumed translation and twist.
+  if(rest<1){
+   planet=localPlanetCamera(origin,cx,cz,angle,w,h)
+   planetMove(0,0,rest,0,x,y)
+  }
  }
  function screen(k,y=0){
   const v=terrain[k]
@@ -464,5 +476,5 @@ export function makeView(canvas){
   }
   renderer.render(scene,walking?povCamera:camera);submitted()
  }
- return {pan,gesture,pick,canDraw,render,screen,enter,leave,advance,aim,menuPlanet,beginDescent,advanceDescent,showPlanet,focusLandmark,planetDetails,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home,wheel,advanceCamera,ascending:()=>flight?.end.mpp===maxMetresPerPixel(w,h)}
+ return {pan,gesture,pick,canDraw,render,screen,enter,leave,advance,aim,menuPlanet,beginDescent,advanceDescent,showPlanet,focusLandmark,planetDetails,isPlanet:()=>!!planet,planetScale:()=>planet?scaleLabel(planet.mpp):null,home,wheel,advanceCamera,ascending:()=>flight?.ascending}
 }

@@ -2,7 +2,8 @@ import * as T from 'three'
 import {RADIUS,surface,frame} from './mars/planet.mjs'
 import {coordinates,elevation,SEA_LEVEL,MOLA_PPD,molaGrid,MOLA_WIDTH,MOLA_HEIGHT} from './mars/mola.mjs'
 import {origin,landscape,spacing} from './world.mjs'
-import {planetPoint,localOffset,dot} from './planet-camera.js'
+import {MAP_TILT} from './map-camera.js'
+import {districtChart,planetPoint,localOffset,dot} from './planet-camera.js'
 import {terrainAtlas} from './mars/terrain-atlas.js'
 const colors={water:[36,119,150],'red-rock':[179,102,64],forest:[48,111,62],grass:[121,169,85]}
 const homeUnit=origin.map(n=>n/RADIUS),localLimit=Math.cos(230/RADIUS)
@@ -87,7 +88,8 @@ const fragmentShader=`
  uniform float terrainPpd;
  uniform vec2 viewport,poleMean;
  uniform vec3 up,right,down,homeUp,homeEast,homeNorth;
- uniform float mpp;
+ uniform float mpp,chartTilt;
+ uniform vec4 chart;
  varying vec2 screenUV;
  const float R=3389500., PI=3.141592653589793, SEA=-2500.;
  float elev(vec2 uv){
@@ -175,9 +177,9 @@ const fragmentShader=`
  }
  vec3 homeMarker(vec3 color,vec2 pixel){
   // Screen-space overlay: the entire dot stays visible at the planet limb.
-  if(dot(homeUp,up)>0.){
+  if(dot(homeUp,up)>0.&&mpp>1.){
    vec2 marker=vec2(dot(homeUp,right),dot(homeUp,down))*R/mpp+viewport*vec2(.5,.46);
-   float dist=length(pixel-marker);
+   float dist=length(pixel-marker)+10.*(1.-smoothstep(1.,4.,mpp));
    color=mix(color,vec3(20.,45.,57.)/255.,1.-smoothstep(9.,10.,dist));
    color=mix(color,vec3(255.,203.,98.)/255.,1.-smoothstep(7.,8.,dist));
   }
@@ -211,10 +213,15 @@ const fragmentShader=`
   }
   float rel=clamp(slope/relScale,-8.,8.);float ex=exp(2.*rel);float shade=1.+.28*(ex-1.)/(ex+1.);
   vec3 rgb=farmCover(palette(h,lat),at,h);
-  vec2 local=vec2(dot(homeEast,at),dot(homeNorth,at))*R;
-  if(mpp<30.&&dot(homeUp,at)>0.&&length(local)<230.){
+  // Keep the metre coordinates camera-relative. Projecting an absolute
+  // planet vector back to metres quantizes the hex edges at high DPR.
+  if(chartTilt>0.){
+   vec2 plane=(pixel-viewport*vec2(.5,.46))*mpp;
+   mat2 axes=mat2(chart.z,-chart.w,chart.w,chart.z);
+   vec2 local=chart.xy+axes*vec2(plane.x,plane.y/chartTilt);
    vec4 t=texture2D(district,(chartHex(local)+80.5)/161.);
-   float weight=(1.-smoothstep(115.,230.,length(local)))*(1.-smoothstep(4.,18.,mpp));
+   float weight=(1.-smoothstep(115.,230.,length(local)))*(1.-smoothstep(4.,18.,mpp))
+               *(1.-smoothstep(230.,460.,length(chart.xy)));
    rgb=mix(rgb,t.rgb*255.,weight);h=mix(h,t.a*255.-128.,weight);shade=mix(shade,1.,weight);
   }
   float light=clamp(.73+z*.36-p.x*.17-p.y*.15,.56,1.19);
@@ -229,12 +236,15 @@ export function makePlanetOverview(renderer){
  const vector=v=>new T.Vector3(...v)
  const tiles=terrainAtlas()
  const grid=molaGrid(),mean=row=>grid.subarray(row*MOLA_WIDTH,(row+1)*MOLA_WIDTH).reduce((a,b)=>a+b,0)/MOLA_WIDTH
- const uniforms={...tiles.uniforms,topo:{value:elevationTexture(grid)},poleMean:{value:new T.Vector2(mean(0),mean(MOLA_HEIGHT-1))},district:{value:localTexture()},viewport:{value:new T.Vector2()},mpp:{value:0},
+ const uniforms={...tiles.uniforms,chart:{value:new T.Vector4()},chartTilt:{value:0},topo:{value:elevationTexture(grid)},poleMean:{value:new T.Vector2(mean(0),mean(MOLA_HEIGHT-1))},district:{value:localTexture()},viewport:{value:new T.Vector2()},mpp:{value:0},
   up:{value:new T.Vector3()},right:{value:new T.Vector3()},down:{value:new T.Vector3()},
   homeUp:{value:vector(homeUp)},homeEast:{value:vector(homeEast)},homeNorth:{value:vector(homeNorth)}}
  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false})
  const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material);mesh.frustumCulled=false;scene.add(mesh)
  return {update(cam,w,h){tiles.update(cam,w,h,renderer.getPixelRatio())},elevation:tiles.elevation,revision:tiles.revision,status:tiles.status,ppd:tiles.ppd,suspend:tiles.suspend,render(cam,w,h){
+  const local=districtChart(cam,origin)
+  uniforms.chartTilt.value=local?MAP_TILT:0
+  if(local)uniforms.chart.value.set(local.cx,local.cz,Math.cos(local.angle),Math.sin(local.angle))
   uniforms.viewport.value.set(w,h);uniforms.mpp.value=cam.mpp
   for(const name of ['up','right','down'])uniforms[name].value.fromArray(cam[name])
   renderer.render(scene,camera)
